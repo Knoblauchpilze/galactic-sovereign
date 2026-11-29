@@ -64,9 +64,12 @@ func registerPlayersRoutes(
 ) {
 	playerRepo := drivenadapters.NewPlayerRepository(conn)
 	universeRepo := drivenadapters.NewUniverseRepository(conn)
-	usecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
 
-	for _, route := range drivingadapters.PlayerEndpoints(usecase) {
+	createUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
+	fetchUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
+	deleteUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
+
+	for _, route := range drivingadapters.PlayerEndpoints(createUsecase, fetchUsecase, deleteUsecase) {
 		if err := s.AddRoute(route); err != nil {
 			log.Error("Failed to register route", slog.String("route", route.Path()), slog.Any("error", err))
 		}

@@ -15,6 +15,7 @@ type PlayerUseCase struct {
 	universeRepo drivenports.ForFetchingUniverses
 }
 
+// TODO: Should be split in multiple use cases
 func NewPlayerUseCase(
 	playerRepo drivenports.ForManagingPlayers,
 	universeRepo drivenports.ForFetchingUniverses,

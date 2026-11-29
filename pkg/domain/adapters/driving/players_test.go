@@ -19,7 +19,7 @@ import (
 
 func TestUnit_Players_CreatePlayer(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	mockUsecase := drivingportstest.NewMockForManagingPlayer(ctrl)
+	mockUsecase := drivingportstest.NewMockForCreatingPlayer(ctrl)
 
 	dto := dtos.PlayerDtoRequest{
 		ApiUser:  uuid.New(),
@@ -28,7 +28,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 	}
 
 	t.Run("returns 400 when body is invalid", func(t *testing.T) {
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -47,7 +47,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 		playerDto := dto
 		playerDto.Name = ""
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -68,7 +68,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 			Times(1).
 			Return(models.Player{}, domainerrors.ErrNameAlreadyTaken)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -101,7 +101,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 				Version:   0,
 			}, nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -130,7 +130,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 			Times(1).
 			Return(models.Player{}, domainerrors.ErrUniverseNotFound)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -151,7 +151,7 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 			Times(1).
 			Return(models.Player{}, errors.New("stubbed error"))
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForCreatingPlayer](
 			createPlayer,
 			mockUsecase,
 		)
@@ -169,10 +169,10 @@ func TestUnit_Players_CreatePlayer(t *testing.T) {
 
 func TestUnit_Players_GetPlayer(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	mockUsecase := drivingportstest.NewMockForManagingPlayer(ctrl)
+	mockUsecase := drivingportstest.NewMockForFetchingPlayers(ctrl)
 
 	t.Run("returns 400 when id is invalid", func(t *testing.T) {
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			getPlayer,
 			mockUsecase,
 		)
@@ -212,7 +212,7 @@ func TestUnit_Players_GetPlayer(t *testing.T) {
 			Times(1).
 			Return(player, nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			getPlayer,
 			mockUsecase,
 		)
@@ -252,7 +252,7 @@ func TestUnit_Players_GetPlayer(t *testing.T) {
 			Times(1).
 			Return(models.Player{}, domainerrors.ErrNotFound)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			getPlayer,
 			mockUsecase,
 		)
@@ -273,7 +273,7 @@ func TestUnit_Players_GetPlayer(t *testing.T) {
 			Times(1).
 			Return(models.Player{}, errors.New("stubbed error"))
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			getPlayer,
 			mockUsecase,
 		)
@@ -291,10 +291,10 @@ func TestUnit_Players_GetPlayer(t *testing.T) {
 
 func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	mockUsecase := drivingportstest.NewMockForManagingPlayer(ctrl)
+	mockUsecase := drivingportstest.NewMockForFetchingPlayers(ctrl)
 
 	t.Run("returns 400 when api user id is invalid", func(t *testing.T) {
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			listPlayersForApiUser,
 			mockUsecase,
 		)
@@ -341,7 +341,7 @@ func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 			Times(1).
 			Return(players, nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			listPlayersForApiUser,
 			mockUsecase,
 		)
@@ -389,7 +389,7 @@ func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 			Times(1).
 			Return([]models.Player{}, nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			listPlayersForApiUser,
 			mockUsecase,
 		)
@@ -411,7 +411,7 @@ func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 			Times(1).
 			Return(nil, nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			listPlayersForApiUser,
 			mockUsecase,
 		)
@@ -433,7 +433,7 @@ func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 			Times(1).
 			Return([]models.Player{}, errors.New("stubbed error"))
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForFetchingPlayers](
 			listPlayersForApiUser,
 			mockUsecase,
 		)
@@ -452,10 +452,10 @@ func TestUnit_Players_ListPlayersForApiUser(t *testing.T) {
 
 func TestUnit_Players_DeletePlayer(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	mockUsecase := drivingportstest.NewMockForManagingPlayer(ctrl)
+	mockUsecase := drivingportstest.NewMockForDeletingPlayer(ctrl)
 
 	t.Run("returns 400 when id is invalid", func(t *testing.T) {
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForDeletingPlayer](
 			deletePlayer,
 			mockUsecase,
 		)
@@ -476,7 +476,7 @@ func TestUnit_Players_DeletePlayer(t *testing.T) {
 			Times(1).
 			Return(nil)
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForDeletingPlayer](
 			deletePlayer,
 			mockUsecase,
 		)
@@ -495,7 +495,7 @@ func TestUnit_Players_DeletePlayer(t *testing.T) {
 			Times(1).
 			Return(errors.New("stubbed error"))
 
-		handler := generateHandler[drivingports.ForManagingPlayer](
+		handler := generateHandler[drivingports.ForDeletingPlayer](
 			deletePlayer,
 			mockUsecase,
 		)

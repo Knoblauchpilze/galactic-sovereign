@@ -13,22 +13,24 @@ import (
 	"github.com/google/uuid"
 )
 
-func PlayerEndpoints(usecase drivingports.ForManagingPlayer) Routes {
+func PlayerEndpoints(createUsecase drivingports.ForCreatingPlayer,
+	fetchUsecase drivingports.ForFetchingPlayers,
+	deleteUsecase drivingports.ForDeletingPlayer) Routes {
 	var out Routes
 
-	handler := generateHandler(createPlayer, usecase)
+	handler := generateHandler(createPlayer, createUsecase)
 	post := rest.NewRoute(http.MethodPost, "/players", handler)
 	out = append(out, post)
 
-	handler = generateHandler(getPlayer, usecase)
+	handler = generateHandler(getPlayer, fetchUsecase)
 	get := rest.NewRoute(http.MethodGet, "/players/:id", handler)
 	out = append(out, get)
 
-	handler = generateHandler(listPlayersForApiUser, usecase)
+	handler = generateHandler(listPlayersForApiUser, fetchUsecase)
 	list := rest.NewRoute(http.MethodGet, "/users/:id/players", handler)
 	out = append(out, list)
 
-	handler = generateHandler(deletePlayer, usecase)
+	handler = generateHandler(deletePlayer, deleteUsecase)
 	delete := rest.NewRoute(http.MethodDelete, "/players/:id", handler)
 	out = append(out, delete)
 
@@ -47,7 +49,7 @@ func PlayerEndpoints(usecase drivingports.ForManagingPlayer) Routes {
 //	@Failure		409		{object}	rest.ResponseEnvelope[string]
 //	@Failure		500		{object}	rest.ResponseEnvelope[string]
 //	@Router			/players [post]
-func createPlayer(c *gin.Context, usecase drivingports.ForManagingPlayer) {
+func createPlayer(c *gin.Context, usecase drivingports.ForCreatingPlayer) {
 	var inputDto dtos.PlayerDtoRequest
 	err := c.Bind(&inputDto)
 	if err != nil {
@@ -89,7 +91,7 @@ func createPlayer(c *gin.Context, usecase drivingports.ForManagingPlayer) {
 //	@Failure		404	{object}	rest.ResponseEnvelope[string]
 //	@Failure		500	{object}	rest.ResponseEnvelope[string]
 //	@Router			/players/{id} [get]
-func getPlayer(c *gin.Context, usecase drivingports.ForManagingPlayer) {
+func getPlayer(c *gin.Context, usecase drivingports.ForFetchingPlayers) {
 	maybeId := c.Param("id")
 	id, err := uuid.Parse(maybeId)
 	if err != nil {
@@ -123,7 +125,7 @@ func getPlayer(c *gin.Context, usecase drivingports.ForManagingPlayer) {
 //	@Failure		400			{object}	rest.ResponseEnvelope[string]
 //	@Failure		500			{object}	rest.ResponseEnvelope[string]
 //	@Router			/users/{id}/players [get]
-func listPlayersForApiUser(c *gin.Context, usecase drivingports.ForManagingPlayer) {
+func listPlayersForApiUser(c *gin.Context, usecase drivingports.ForFetchingPlayers) {
 	maybeId := c.Param("id")
 	apiUserId, err := uuid.Parse(maybeId)
 	if err != nil {
@@ -154,7 +156,7 @@ func listPlayersForApiUser(c *gin.Context, usecase drivingports.ForManagingPlaye
 //	@Failure		400	{object}	rest.ResponseEnvelope[string]
 //	@Failure		500	{object}	rest.ResponseEnvelope[string]
 //	@Router			/players/{id} [delete]
-func deletePlayer(c *gin.Context, usecase drivingports.ForManagingPlayer) {
+func deletePlayer(c *gin.Context, usecase drivingports.ForDeletingPlayer) {
 	maybeId := c.Param("id")
 	id, err := uuid.Parse(maybeId)
 	if err != nil {
