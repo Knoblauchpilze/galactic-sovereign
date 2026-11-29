@@ -65,9 +65,9 @@ func registerPlayersRoutes(
 	playerRepo := drivenadapters.NewPlayerRepository(conn)
 	universeRepo := drivenadapters.NewUniverseRepository(conn)
 
-	createUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
-	fetchUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
-	deleteUsecase := usecases.NewPlayerUseCase(playerRepo, universeRepo)
+	createUsecase := usecases.NewCreatePlayerUseCase(playerRepo, universeRepo)
+	fetchUsecase := usecases.NewFetchPlayersUseCase(playerRepo)
+	deleteUsecase := usecases.NewDeletePlayerUseCase(playerRepo)
 
 	for _, route := range drivingadapters.PlayerEndpoints(createUsecase, fetchUsecase, deleteUsecase) {
 		if err := s.AddRoute(route); err != nil {

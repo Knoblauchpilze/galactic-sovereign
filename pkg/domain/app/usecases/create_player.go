@@ -7,26 +7,24 @@ import (
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/request"
 	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
-	"github.com/google/uuid"
 )
 
-type PlayerUseCase struct {
+type CreatePlayerUseCase struct {
 	playerRepo   drivenports.ForManagingPlayers
 	universeRepo drivenports.ForFetchingUniverses
 }
 
-// TODO: Should be split in multiple use cases
-func NewPlayerUseCase(
+func NewCreatePlayerUseCase(
 	playerRepo drivenports.ForManagingPlayers,
 	universeRepo drivenports.ForFetchingUniverses,
-) *PlayerUseCase {
-	return &PlayerUseCase{
+) *CreatePlayerUseCase {
+	return &CreatePlayerUseCase{
 		playerRepo:   playerRepo,
 		universeRepo: universeRepo,
 	}
 }
 
-func (u *PlayerUseCase) Create(
+func (u *CreatePlayerUseCase) Create(
 	ctx context.Context,
 	req request.PlayerCreationRequest,
 ) (models.Player, error) {
@@ -49,31 +47,4 @@ func (u *PlayerUseCase) Create(
 	}
 
 	return player, nil
-}
-
-func (u *PlayerUseCase) Get(ctx context.Context, id uuid.UUID) (models.Player, error) {
-	return u.playerRepo.Get(ctx, id)
-}
-
-func (u *PlayerUseCase) ListForApiUser(ctx context.Context, apiUser uuid.UUID) ([]models.Player, error) {
-	return u.playerRepo.ListForApiUser(ctx, apiUser)
-}
-
-func (u *PlayerUseCase) Delete(ctx context.Context, id uuid.UUID) error {
-	// TODO: The simulation step should probably be ran to get the updated planet count
-	player, err := u.playerRepo.Get(ctx, id)
-	if err != nil {
-		if err == domainerrors.ErrNotFound {
-			return nil
-		}
-
-		return err
-	}
-
-	err = u.playerRepo.Delete(ctx, player)
-	if err != nil {
-		return err
-	}
-
-	return nil
 }

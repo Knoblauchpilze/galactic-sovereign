@@ -16,14 +16,14 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-type playerTestSuite struct {
+type createPlayerTestSuite struct {
 	ctrl             *gomock.Controller
 	mockPlayerRepo   *drivenportstest.MockForManagingPlayers
 	mockUniverseRepo *drivenportstest.MockForFetchingUniverses
-	usecase          *PlayerUseCase
+	usecase          *CreatePlayerUseCase
 }
 
-func TestUnit_ManagePlayer_Create(t *testing.T) {
+func TestUnit_CreatePlayer_Create(t *testing.T) {
 	universe := models.Universe{
 		Id: uuid.New(),
 		Resources: []models.Resource{
@@ -52,7 +52,7 @@ func TestUnit_ManagePlayer_Create(t *testing.T) {
 	}
 
 	t.Run("persists created player", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
+		suite := setupCreatePlayerTestSuite(t)
 
 		var captured models.Player
 		var capturedHomeworld models.Planet
@@ -121,7 +121,7 @@ func TestUnit_ManagePlayer_Create(t *testing.T) {
 	})
 
 	t.Run("returns error when universe is not found", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
+		suite := setupCreatePlayerTestSuite(t)
 
 		suite.mockUniverseRepo.EXPECT().
 			Get(gomock.Any(), gomock.Any()).
@@ -134,7 +134,7 @@ func TestUnit_ManagePlayer_Create(t *testing.T) {
 	})
 
 	t.Run("returns error when creation fails", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
+		suite := setupCreatePlayerTestSuite(t)
 
 		suite.mockUniverseRepo.EXPECT().
 			Get(gomock.Any(), gomock.Any()).
@@ -152,155 +152,18 @@ func TestUnit_ManagePlayer_Create(t *testing.T) {
 	})
 }
 
-func TestUnit_ManagePlayer_Get(t *testing.T) {
-	t.Run("gets existing player", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-		expected := models.Player{
-			Id:       uuid.New(),
-			ApiUser:  uuid.New(),
-			Universe: uuid.New(),
-			Name:     "my-player",
-		}
-
-		suite.mockPlayerRepo.EXPECT().
-			Get(gomock.Any(), expected.Id).
-			Times(1).
-			Return(expected, nil)
-
-		actual, err := suite.usecase.Get(t.Context(), expected.Id)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assert.Equal(t, expected, actual)
-	})
-
-	t.Run("returns error when repository fails", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		expectedErr := errors.New("stubbed error")
-		suite.mockPlayerRepo.EXPECT().
-			Get(gomock.Any(), gomock.Any()).
-			Times(1).
-			Return(models.Player{}, expectedErr)
-
-		_, err := suite.usecase.Get(t.Context(), uuid.New())
-
-		assert.ErrorIs(t, err, expectedErr, "Actual err: %v", err)
-	})
-}
-
-func TestUnit_ManagePlayer_ListForApiUser(t *testing.T) {
-	t.Run("lists existing players", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		apiUser := uuid.New()
-		expected := []models.Player{
-			{
-				Id:       uuid.New(),
-				ApiUser:  apiUser,
-				Universe: uuid.New(),
-				Name:     "player-1",
-			},
-			{
-				Id:       uuid.New(),
-				ApiUser:  apiUser,
-				Universe: uuid.New(),
-				Name:     "player-2",
-			},
-		}
-
-		suite.mockPlayerRepo.EXPECT().
-			ListForApiUser(gomock.Any(), apiUser).
-			Times(1).
-			Return(expected, nil)
-
-		actual, err := suite.usecase.ListForApiUser(t.Context(), apiUser)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assert.Equal(t, expected, actual)
-	})
-
-	t.Run("returns error when repository fails", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		expectedErr := errors.New("stubbed error")
-
-		suite.mockPlayerRepo.EXPECT().
-			ListForApiUser(gomock.Any(), gomock.Any()).
-			Times(1).
-			Return(nil, expectedErr)
-
-		_, err := suite.usecase.ListForApiUser(t.Context(), uuid.New())
-
-		assert.ErrorIs(t, err, expectedErr, "Actual err: %v", err)
-	})
-}
-
-func TestUnit_ManagePlayer_Delete(t *testing.T) {
-	t.Run("deletes existing player", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		player := models.Player{Id: uuid.New()}
-
-		suite.mockPlayerRepo.EXPECT().
-			Get(gomock.Any(), player.Id).
-			Times(1).
-			Return(player, nil)
-		suite.mockPlayerRepo.EXPECT().
-			Delete(gomock.Any(), player).
-			Times(1).
-			Return(nil)
-
-		err := suite.usecase.Delete(t.Context(), player.Id)
-		require.NoError(t, err, "Actual err: %v", err)
-	})
-
-	t.Run("succeeds when building action is not found", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		playerId := uuid.New()
-
-		suite.mockPlayerRepo.EXPECT().
-			Get(gomock.Any(), playerId).
-			Times(1).
-			Return(models.Player{}, domainerrors.ErrNotFound)
-
-		err := suite.usecase.Delete(t.Context(), playerId)
-		require.NoError(t, err, "Actual err: %v", err)
-	})
-
-	t.Run("returns error when repository fails", func(t *testing.T) {
-		suite := setupPlayerTestSuite(t)
-
-		player := models.Player{Id: uuid.New()}
-
-		suite.mockPlayerRepo.EXPECT().
-			Get(gomock.Any(), player.Id).
-			Times(1).
-			Return(player, nil)
-		expectedErr := errors.New("stubbed error")
-		suite.mockPlayerRepo.EXPECT().
-			Delete(gomock.Any(), gomock.Any()).
-			Times(1).
-			Return(expectedErr)
-
-		err := suite.usecase.Delete(t.Context(), player.Id)
-
-		assert.ErrorIs(t, err, expectedErr, "Actual err: %v", err)
-	})
-}
-
-func setupPlayerTestSuite(t *testing.T) *playerTestSuite {
+func setupCreatePlayerTestSuite(t *testing.T) *createPlayerTestSuite {
 	t.Helper()
 
 	ctrl := gomock.NewController(t)
 	mockPlayerRepo := drivenportstest.NewMockForManagingPlayers(ctrl)
 	mockUniverseRepo := drivenportstest.NewMockForFetchingUniverses(ctrl)
 
-	return &playerTestSuite{
+	return &createPlayerTestSuite{
 		ctrl:             ctrl,
 		mockPlayerRepo:   mockPlayerRepo,
 		mockUniverseRepo: mockUniverseRepo,
-		usecase: NewPlayerUseCase(
+		usecase: NewCreatePlayerUseCase(
 			mockPlayerRepo,
 			mockUniverseRepo,
 		),

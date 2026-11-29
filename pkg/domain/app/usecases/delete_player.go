@@ -1,0 +1,40 @@
+package usecases
+
+import (
+	"context"
+
+	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
+	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
+	"github.com/google/uuid"
+)
+
+type DeletePlayerUseCase struct {
+	playerRepo drivenports.ForManagingPlayers
+}
+
+func NewDeletePlayerUseCase(
+	playerRepo drivenports.ForManagingPlayers,
+) *DeletePlayerUseCase {
+	return &DeletePlayerUseCase{
+		playerRepo: playerRepo,
+	}
+}
+
+func (u *DeletePlayerUseCase) Delete(ctx context.Context, id uuid.UUID) error {
+	// TODO: The simulation step should probably be ran to get the updated planet count
+	player, err := u.playerRepo.Get(ctx, id)
+	if err != nil {
+		if err == domainerrors.ErrNotFound {
+			return nil
+		}
+
+		return err
+	}
+
+	err = u.playerRepo.Delete(ctx, player)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
