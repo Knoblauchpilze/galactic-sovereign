@@ -213,6 +213,25 @@ func TestIT_UniverseRepository_GetByPlanetId(t *testing.T) {
 	})
 }
 
+func TestIT_UniverseRepository_GetByPlayerId(t *testing.T) {
+	repo, conn := newTestUniverseRepository(t)
+
+	t.Run("gets a universe", func(t *testing.T) {
+		p, universe := insertTestPlayerInUniverse(t, conn)
+
+		actual, err := repo.GetByPlayerId(t.Context(), p.Id)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, universe.Id, actual)
+	})
+
+	t.Run("returns error when player does not exist", func(t *testing.T) {
+		_, err := repo.GetByPlayerId(t.Context(), uuid.New())
+
+		assert.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
+	})
+}
+
 func TestIT_UniverseRepository_List(t *testing.T) {
 	repo, conn := newTestUniverseRepository(t)
 	u1 := insertTestUniverse(t, conn)

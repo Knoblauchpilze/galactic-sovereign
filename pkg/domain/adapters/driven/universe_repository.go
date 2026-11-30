@@ -54,6 +54,14 @@ FROM
 WHERE
 	p.id = $1`
 
+	getUniverseByPlayerQuery = `
+SELECT
+	p.universe
+FROM
+	player AS p
+WHERE
+	p.id = $1`
+
 	listResourceQuery = `
 SELECT
 	r.id,
@@ -168,6 +176,15 @@ func (r *UniverseRepository) GetByPlanetId(ctx context.Context, planet uuid.UUID
 	}
 
 	return loadUniverseDetails(ctx, tx, dbUniverse)
+}
+
+func (r *UniverseRepository) GetByPlayerId(ctx context.Context, player uuid.UUID) (uuid.UUID, error) {
+	id, err := db.QueryOne[uuid.UUID](ctx, r.conn, getUniverseByPlayerQuery, player)
+	if err != nil {
+		return uuid.UUID{}, parseDbError(err)
+	}
+
+	return id, nil
 }
 
 func (r *UniverseRepository) List(ctx context.Context) ([]models.Universe, error) {
