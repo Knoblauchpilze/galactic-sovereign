@@ -104,6 +104,25 @@ func TestUnit_FetchSolarSystem_GetSolarSystem(t *testing.T) {
 		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
 	})
 
+	t.Run("returns error when executor indicates that a planet has been deleted", func(t *testing.T) {
+		suite := setupSolarSystemTestSuite(t)
+
+		universeId := uuid.New()
+
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		result := models.SimulationStepResult{
+			Resolution: models.PlanetDeleted,
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), universeId, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		_, err := suite.usecase.GetSolarSystem(t.Context(), universeId, 1, 3)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
 	t.Run("returns error when executor indicates that a fleet has been created", func(t *testing.T) {
 		suite := setupSolarSystemTestSuite(t)
 

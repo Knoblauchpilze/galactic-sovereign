@@ -72,6 +72,21 @@ func (mr *MockForFetchingUniversesMockRecorder) GetByPlanetId(ctx, planet any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByPlanetId", reflect.TypeOf((*MockForFetchingUniverses)(nil).GetByPlanetId), ctx, planet)
 }
 
+// GetByPlayerId mocks base method.
+func (m *MockForFetchingUniverses) GetByPlayerId(ctx context.Context, player uuid.UUID) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetByPlayerId", ctx, player)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetByPlayerId indicates an expected call of GetByPlayerId.
+func (mr *MockForFetchingUniversesMockRecorder) GetByPlayerId(ctx, player any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetByPlayerId", reflect.TypeOf((*MockForFetchingUniverses)(nil).GetByPlayerId), ctx, player)
+}
+
 // List mocks base method.
 func (m *MockForFetchingUniverses) List(ctx context.Context) ([]models.Universe, error) {
 	m.ctrl.T.Helper()

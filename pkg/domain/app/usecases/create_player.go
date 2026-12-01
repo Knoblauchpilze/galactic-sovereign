@@ -28,6 +28,8 @@ func (u *CreatePlayerUseCase) Create(
 	ctx context.Context,
 	req request.PlayerCreationRequest,
 ) (models.Player, error) {
+	// TODO: Run the simulation through ExecuteFleetForUniverse and then perform
+	// the creation.
 	player := request.FromPlayerCreationRequest(req)
 
 	universe, err := u.universeRepo.Get(ctx, player.Universe)
@@ -41,6 +43,8 @@ func (u *CreatePlayerUseCase) Create(
 	homeworld := player.CreateHomeworld(universe)
 
 	// TODO: Could be that the planet was used, in which case an optimistic lock error will be returned
+	// The actual error will be ErrCoordinateAlreadyUsed. Probably it would make sense to retry. It is
+	// needed to reload the universe in this case to get an up-to-date occupancy map.
 	err = u.playerRepo.Create(ctx, player, homeworld)
 	if err != nil {
 		return models.Player{}, err

@@ -21,6 +21,12 @@ func NewDeletePlayerUseCase(
 }
 
 func (u *DeletePlayerUseCase) Delete(ctx context.Context, id uuid.UUID) error {
+	// TODO: Create a dedicated port named e.g. ForDeletingPlayer which has the following function:
+	// Delete(ctx context.Context, plqyer uuid.UUID, guard PlayerDeletionGuard) error
+	// With:
+	// type PlayerDeletionGuard func(models.Player, []models.PlayerFleetImpact) error
+	// This allows the guard to check for fleets
+
 	// TODO: The simulation step should probably be ran to get the updated planet count
 	player, err := u.playerRepo.Get(ctx, id)
 	if err != nil {
