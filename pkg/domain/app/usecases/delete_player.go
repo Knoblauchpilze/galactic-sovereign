@@ -26,6 +26,7 @@ func (u *DeletePlayerUseCase) Delete(ctx context.Context, id uuid.UUID) error {
 	// With:
 	// type PlayerDeletionGuard func(models.Player, []models.PlayerFleetImpact) error
 	// This allows the guard to check for fleets
+	// https://github.com/Knoblauchpilze/galactic-sovereign/commit/54e97f1f7d6d7c4b0d2ee0a4a68dab18e32a13ca
 
 	// TODO: The simulation step should probably be ran to get the updated planet count
 	player, err := u.playerRepo.Get(ctx, id)

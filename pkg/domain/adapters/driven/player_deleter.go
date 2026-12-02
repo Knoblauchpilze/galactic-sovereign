@@ -1,0 +1,70 @@
+package drivenadapters
+
+import (
+	"context"
+
+	"github.com/Knoblauchpilze/backend-toolkit/pkg/db"
+	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
+	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
+	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
+	"github.com/google/uuid"
+)
+
+const (
+	lockPlayerForUpdateQuery = `
+SELECT
+	id
+FROM
+	player
+WHERE
+	id = $1
+FOR UPDATE
+`
+)
+
+type PlayerDeleter struct {
+	conn database.Connection
+}
+
+func NewPlayerDeleter(conn database.Connection) *PlayerDeleter {
+	return &PlayerDeleter{
+		conn: conn,
+	}
+}
+
+func (m *PlayerDeleter) Delete(
+	ctx context.Context,
+	id uuid.UUID,
+	deleter drivenports.PlayerDeleter,
+) error {
+	tx, err := m.conn.BeginTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Close(ctx)
+
+	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlayerForUpdateQuery, id)
+	if err != nil {
+		return parseDbError(err)
+	}
+	if actual != id {
+		return domainerrors.ErrNotFound
+	}
+
+	player, err := loadPlayerAndDetails(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+
+	err = deleter(player)
+	if err != nil {
+		// There's no point in checking the error here: it is not logged
+		// and there's already an error pending.
+		// nolint:errcheck
+		tx.Rollback()
+
+		return err
+	}
+
+	return deletePlayerAndDetails(ctx, tx, player)
+}

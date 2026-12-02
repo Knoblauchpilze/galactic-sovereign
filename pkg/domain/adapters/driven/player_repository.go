@@ -119,12 +119,12 @@ func (r *PlayerRepository) Get(ctx context.Context, id uuid.UUID) (models.Player
 	}
 	defer tx.Close(ctx)
 
-	dbPlayer, err := db.QueryOneTx[mappers.DbPlayer](ctx, tx, getPlayerQuery, id)
+	player, err := loadPlayerAndDetails(ctx, tx, id)
 	if err != nil {
 		return models.Player{}, parseDbError(err)
 	}
 
-	return loadPlayerDetails(ctx, tx, dbPlayer)
+	return player, nil
 }
 
 func (r *PlayerRepository) ListForApiUser(ctx context.Context, apiUser uuid.UUID) ([]models.Player, error) {
@@ -159,19 +159,25 @@ func (r *PlayerRepository) Delete(ctx context.Context, player models.Player) err
 	}
 	defer tx.Close(ctx)
 
-	for _, p := range player.Planets {
-		err = deletePlanetAndDetails(ctx, tx, p.Id)
-		if err != nil {
-			return parseDbError(err)
-		}
-	}
-
-	_, err = tx.Exec(ctx, deletePlayerQuery, player.Id)
+	err = deletePlayerAndDetails(ctx, tx, player)
 	if err != nil {
 		return parseDbError(err)
 	}
 
 	return nil
+}
+
+func loadPlayerAndDetails(
+	ctx context.Context,
+	tx database.Transaction,
+	id uuid.UUID,
+) (models.Player, error) {
+	dbPlayer, err := db.QueryOneTx[mappers.DbPlayer](ctx, tx, getPlayerQuery, id)
+	if err != nil {
+		return models.Player{}, parseDbError(err)
+	}
+
+	return loadPlayerDetails(ctx, tx, dbPlayer)
 }
 
 func loadPlayerDetails(
@@ -197,4 +203,24 @@ func loadPlayerDetails(
 	}
 
 	return player, nil
+}
+
+func deletePlayerAndDetails(
+	ctx context.Context,
+	tx database.Transaction,
+	player models.Player,
+) error {
+	for _, p := range player.Planets {
+		err := deletePlanetAndDetails(ctx, tx, p.Id)
+		if err != nil {
+			return err
+		}
+	}
+
+	_, err := tx.Exec(ctx, deletePlayerQuery, player.Id)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
