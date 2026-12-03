@@ -6,6 +6,7 @@ import (
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -210,6 +211,14 @@ func TestIT_PlayerDeleter_Delete(t *testing.T) {
 		assertPlayerExists(t, conn, destination.Player)
 		assertPlanetExists(t, conn, destination.Id)
 		assertFleetExists(t, conn, fleet.Id)
+	})
+
+	t.Run("returns error when player is not found", func(t *testing.T) {
+		adapter, _ := newTestPlayerDeleter(t)
+
+		err := adapter.Delete(t.Context(), uuid.New(), dummyDelete)
+
+		assert.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
 	})
 }
 

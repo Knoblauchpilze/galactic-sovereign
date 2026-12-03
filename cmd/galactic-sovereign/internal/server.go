@@ -63,13 +63,14 @@ func registerPlayersRoutes(
 	log *slog.Logger,
 ) {
 	playerRepo := drivenadapters.NewPlayerRepository(conn)
+	playerDeleter := drivenadapters.NewPlayerDeleter(conn)
 	universeRepo := drivenadapters.NewUniverseRepository(conn)
 	simulator := drivenadapters.NewSimulationStepExecutor(conn)
 	clock := drivenadapters.NewTimeAdapter()
 
 	createUsecase := usecases.NewCreatePlayerUseCase(playerRepo, universeRepo)
 	fetchUsecase := usecases.NewFetchPlayersUseCase(playerRepo, universeRepo, simulator, clock)
-	deleteUsecase := usecases.NewDeletePlayerUseCase(playerRepo)
+	deleteUsecase := usecases.NewDeletePlayerUseCase(universeRepo, simulator, clock, playerDeleter)
 
 	for _, route := range drivingadapters.PlayerEndpoints(createUsecase, fetchUsecase, deleteUsecase) {
 		if err := s.AddRoute(route); err != nil {
