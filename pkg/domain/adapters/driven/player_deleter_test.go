@@ -13,13 +13,42 @@ import (
 func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 	testCases := []struct {
 		name      string
-		generator func(t *testing.T, conn database.Connection) models.Player
+		generator func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact)
 	}{
 		{
 			name: "planet with planets",
-			generator: func(t *testing.T, conn database.Connection) models.Player {
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
-				return player
+				return player, []models.PlayerFleetImpact{}
+			},
+		},
+		// TODO: Implement this
+		{
+			name: "planet with outgoing fleet",
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
+				player, _ := insertTestPlayerInUniverse(t, conn)
+				return player, []models.PlayerFleetImpact{}
+			},
+		},
+		{
+			name: "planet with incoming fleet",
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
+				player, _ := insertTestPlayerInUniverse(t, conn)
+				return player, []models.PlayerFleetImpact{}
+			},
+		},
+		{
+			name: "planet with both outgoing and incoming fleets",
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
+				player, _ := insertTestPlayerInUniverse(t, conn)
+				return player, []models.PlayerFleetImpact{}
+			},
+		},
+		{
+			name: "planet with fleet directed towards self",
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
+				player, _ := insertTestPlayerInUniverse(t, conn)
+				return player, []models.PlayerFleetImpact{}
 			},
 		},
 	}
@@ -28,18 +57,21 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			adapter, conn := newTestPlayerDeleter(t)
 
-			player := tc.generator(t, conn)
+			player, fleets := tc.generator(t, conn)
 
-			var captured models.Player
-			deleter := func(p models.Player) error {
-				captured = p
+			var capturedPlayer models.Player
+			var capturedFleets []models.PlayerFleetImpact
+			deleter := func(p models.Player, fi []models.PlayerFleetImpact) error {
+				capturedPlayer = p
+				capturedFleets = fi
 				return nil
 			}
 
 			err := adapter.Delete(t.Context(), player.Id, deleter)
 			require.NoError(t, err, "Actual err: %v", err)
 
-			assert.Equal(t, player, captured)
+			assert.Equal(t, player, capturedPlayer)
+			assert.Equal(t, fleets, capturedFleets)
 		})
 	}
 }
@@ -100,6 +132,6 @@ func newTestPlayerDeleter(t *testing.T) (*PlayerDeleter, database.Connection) {
 	return NewPlayerDeleter(conn), conn
 }
 
-func dummyDelete(models.Player) error {
+func dummyDelete(models.Player, []models.PlayerFleetImpact) error {
 	return nil
 }

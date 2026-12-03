@@ -17,6 +17,12 @@ type PlayerPlanet struct {
 	Coordinate Coordinate
 }
 
+type PlayerFleetImpact struct {
+	FleetId  uuid.UUID
+	Outgoing bool
+	Incoming bool
+}
+
 type Player struct {
 	Id       uuid.UUID
 	ApiUser  uuid.UUID

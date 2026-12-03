@@ -5,6 +5,7 @@ import (
 
 	"github.com/Knoblauchpilze/backend-toolkit/pkg/db"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
+	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
 	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
 	"github.com/google/uuid"
@@ -18,8 +19,7 @@ FROM
 	player
 WHERE
 	id = $1
-FOR UPDATE
-`
+FOR UPDATE`
 )
 
 type PlayerDeleter struct {
@@ -56,7 +56,7 @@ func (m *PlayerDeleter) Delete(
 		return err
 	}
 
-	err = deleter(player)
+	err = deleter(player, []models.PlayerFleetImpact{})
 	if err != nil {
 		// There's no point in checking the error here: it is not logged
 		// and there's already an error pending.
