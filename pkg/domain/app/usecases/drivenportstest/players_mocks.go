@@ -56,20 +56,6 @@ func (mr *MockForManagingPlayersMockRecorder) Create(ctx, player, homeworld any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockForManagingPlayers)(nil).Create), ctx, player, homeworld)
 }
 
-// Delete mocks base method.
-func (m *MockForManagingPlayers) Delete(ctx context.Context, player models.Player) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Delete", ctx, player)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Delete indicates an expected call of Delete.
-func (mr *MockForManagingPlayersMockRecorder) Delete(ctx, player any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockForManagingPlayers)(nil).Delete), ctx, player)
-}
-
 // Get mocks base method.
 func (m *MockForManagingPlayers) Get(ctx context.Context, id uuid.UUID) (models.Player, error) {
 	m.ctrl.T.Helper()

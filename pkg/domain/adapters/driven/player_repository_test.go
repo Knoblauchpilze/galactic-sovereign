@@ -302,66 +302,9 @@ func TestIT_PlayerRepository_ListForApiUser(t *testing.T) {
 	})
 }
 
-func TestIT_PlayerRepository_Delete(t *testing.T) {
-	repo, conn := newTestPlayerRepository(t)
-
-	t.Run("deletes a player", func(t *testing.T) {
-		player, _ := insertTestPlayerInUniverse(t, conn)
-
-		err := repo.Delete(t.Context(), player)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assertPlayerDoesNotExist(t, conn, player.Id)
-	})
-
-	t.Run("deletes a player with planet", func(t *testing.T) {
-		player, _ := insertTestPlayerInUniverse(t, conn, addPlayerPlanet)
-
-		err := repo.Delete(t.Context(), player)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assertPlayerDoesNotExist(t, conn, player.Id)
-		for _, planet := range player.Planets {
-			assertPlanetDoesNotExist(t, conn, planet.Id)
-		}
-	})
-
-	t.Run("deletes a player with a building action", func(t *testing.T) {
-		player, _ := insertTestPlayerInUniverse(t, conn)
-		planet := insertTestPlanet(t, conn, player.Id, addPlanetBuildingAction)
-		player.Planets = append(player.Planets, models.PlayerPlanet{Id: planet.Id, Coordinate: planet.Coordinate})
-
-		err := repo.Delete(t.Context(), player)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assertPlayerDoesNotExist(t, conn, player.Id)
-		assertPlanetDoesNotExist(t, conn, planet.Id)
-		assertBuildingActionDoesNotExist(t, conn, planet.BuildingAction.Id)
-	})
-
-	t.Run("deletes a player with a ship action", func(t *testing.T) {
-		player, _ := insertTestPlayerInUniverse(t, conn)
-		planet := insertTestPlanet(t, conn, player.Id, addPlanetShipAction)
-		player.Planets = append(player.Planets, models.PlayerPlanet{Id: planet.Id, Coordinate: planet.Coordinate})
-
-		err := repo.Delete(t.Context(), player)
-		require.NoError(t, err, "Actual err: %v", err)
-
-		assertPlayerDoesNotExist(t, conn, player.Id)
-		assertPlanetDoesNotExist(t, conn, planet.Id)
-		assertShipActionDoesNotExist(t, conn, planet.Id)
-	})
-
-	t.Run("succeeds when the player does not exist", func(t *testing.T) {
-		player := models.Player{Id: uuid.New()}
-
-		err := repo.Delete(t.Context(), player)
-		require.NoError(t, err, "Actual err: %v", err)
-	})
-}
-
 func TestIT_PlayerRepository_CreationDeletionWorkflow(t *testing.T) {
 	repo, conn := newTestPlayerRepository(t)
+	deleter := NewPlayerDeleter(conn)
 
 	t.Run("creates a player with a homeworld", func(t *testing.T) {
 		universe := insertTestUniverse(t, conn)
@@ -399,7 +342,7 @@ func TestIT_PlayerRepository_CreationDeletionWorkflow(t *testing.T) {
 		}()
 
 		func() {
-			err := repo.Delete(t.Context(), player)
+			err := deleter.Delete(t.Context(), player.Id, dummyDelete)
 			require.NoError(t, err, "Actual err: %v", err)
 		}()
 

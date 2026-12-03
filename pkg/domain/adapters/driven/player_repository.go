@@ -152,21 +152,6 @@ func (r *PlayerRepository) ListForApiUser(ctx context.Context, apiUser uuid.UUID
 	return players, nil
 }
 
-func (r *PlayerRepository) Delete(ctx context.Context, player models.Player) error {
-	tx, err := r.conn.BeginTx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Close(ctx)
-
-	err = deletePlayerAndDetails(ctx, tx, player)
-	if err != nil {
-		return parseDbError(err)
-	}
-
-	return nil
-}
-
 func loadPlayerAndDetails(
 	ctx context.Context,
 	tx database.Transaction,
