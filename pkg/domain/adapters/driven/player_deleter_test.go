@@ -12,8 +12,9 @@ import (
 
 func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 	testCases := []struct {
-		name      string
-		generator func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact)
+		name        string
+		generator   func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact)
+		expectedErr error
 	}{
 		{
 			name: "planet with planets",
@@ -22,34 +23,115 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 				return player, []models.PlayerFleetImpact{}
 			},
 		},
-		// TODO: Implement this
 		{
 			name: "planet with outgoing fleet",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
-				return player, []models.PlayerFleetImpact{}
+				planet := loadPlanetFromDb(t, conn, player.Homeworld)
+				fleet := insertTestFleet(t, conn, planet)
+
+				fleetImpact := models.PlayerFleetImpact{
+					FleetId:  fleet.Id,
+					Incoming: false,
+					Outgoing: true,
+				}
+
+				return player, []models.PlayerFleetImpact{fleetImpact}
 			},
+			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
 			name: "planet with incoming fleet",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
-				player, _ := insertTestPlayerInUniverse(t, conn)
-				return player, []models.PlayerFleetImpact{}
+				player1, universe := insertTestPlayerInUniverse(t, conn)
+				planet1 := loadPlanetFromDb(t, conn, player1.Homeworld)
+
+				player2 := insertTestPlayer(t, conn, universe.Id)
+				// Purposefully not registering the planet2 as the homeworld of player2: this is
+				// not needed by the test.
+				planet2 := insertTestPlanet(t, conn, player2.Id, addPlanetHomeworld)
+				fleet := insertTestFleet(t, conn, planet2)
+				fleet.Destination = models.FleetDestination{
+					Coordinate: planet1.Coordinate,
+					Target:     &planet1.Id,
+				}
+				upsertFleetDestination(t, conn, fleet)
+
+				fleetImpact := models.PlayerFleetImpact{
+					FleetId:  fleet.Id,
+					Incoming: true,
+					Outgoing: false,
+				}
+
+				return player1, []models.PlayerFleetImpact{fleetImpact}
 			},
+			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
 			name: "planet with both outgoing and incoming fleets",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
-				player, _ := insertTestPlayerInUniverse(t, conn)
-				return player, []models.PlayerFleetImpact{}
+				player1, universe := insertTestPlayerInUniverse(t, conn)
+				planet1 := loadPlanetFromDb(t, conn, player1.Homeworld)
+				fleet1 := insertTestFleet(t, conn, planet1)
+
+				player2 := insertTestPlayer(t, conn, universe.Id)
+				// Purposefully not registering the planet2 as the homeworld of player2: this is
+				// not needed by the test.
+				planet2 := insertTestPlanet(t, conn, player2.Id, addPlanetHomeworld)
+				fleet2 := insertTestFleet(t, conn, planet2)
+				fleet2.Destination = models.FleetDestination{
+					Coordinate: planet1.Coordinate,
+					Target:     &planet1.Id,
+				}
+				upsertFleetDestination(t, conn, fleet2)
+
+				impacts := []models.PlayerFleetImpact{
+					{
+						FleetId:  fleet1.Id,
+						Incoming: false,
+						Outgoing: true,
+					},
+					{
+						FleetId:  fleet2.Id,
+						Incoming: true,
+						Outgoing: false,
+					},
+				}
+
+				return player1, impacts
 			},
+			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
 			name: "planet with fleet directed towards self",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
-				return player, []models.PlayerFleetImpact{}
+				homeworld := loadPlanetFromDb(t, conn, player.Homeworld)
+				planet2 := insertTestPlanet(t, conn, player.Id)
+
+				planet2Summary := models.PlayerPlanet{
+					Id:         planet2.Id,
+					Name:       planet2.Name,
+					Coordinate: planet2.Coordinate,
+				}
+				player.Planets = append(player.Planets, planet2Summary)
+
+				fleet := insertTestFleet(t, conn, homeworld)
+				fleet.Destination = models.FleetDestination{
+					Coordinate: planet2.Coordinate,
+					Target:     &planet2.Id,
+				}
+				upsertFleetDestination(t, conn, fleet)
+
+				fleetImpact := models.PlayerFleetImpact{
+					FleetId:  fleet.Id,
+					Incoming: true,
+					Outgoing: true,
+				}
+
+				return player, []models.PlayerFleetImpact{fleetImpact}
 			},
+			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 	}
 
@@ -68,7 +150,12 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			}
 
 			err := adapter.Delete(t.Context(), player.Id, deleter)
-			require.NoError(t, err, "Actual err: %v", err)
+
+			if tc.expectedErr != nil {
+				assert.ErrorIs(t, err, tc.expectedErr, "Actual err: %v", err)
+			} else {
+				require.NoError(t, err, "Actual err: %v", err)
+			}
 
 			assert.Equal(t, player, capturedPlayer)
 			assert.Equal(t, fleets, capturedFleets)

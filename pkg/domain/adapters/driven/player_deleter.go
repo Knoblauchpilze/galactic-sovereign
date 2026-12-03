@@ -20,6 +20,20 @@ FROM
 WHERE
 	id = $1
 FOR UPDATE`
+
+	listFleetImpactQuery = `
+SELECT
+	f.id AS fleet_id,
+	psource.player = $1 AS outgoing,
+	COALESCE(pdest.player = $1, false) AS incoming
+FROM
+	fleet AS f
+	INNER JOIN planet AS psource ON psource.id = f.source
+	INNER JOIN fleet_destination AS fd ON fd.fleet = f.id
+	LEFT JOIN planet as pdest ON pdest.id = fd.planet
+WHERE
+	psource.player = $1
+	OR pdest.player = $1`
 )
 
 type PlayerDeleter struct {
@@ -56,7 +70,12 @@ func (m *PlayerDeleter) Delete(
 		return err
 	}
 
-	err = deleter(player, []models.PlayerFleetImpact{})
+	fleetImpacts, err := db.QueryAllTx[models.PlayerFleetImpact](ctx, tx, listFleetImpactQuery, id)
+	if err != nil {
+		return err
+	}
+
+	err = deleter(player, fleetImpacts)
 	if err != nil {
 		// There's no point in checking the error here: it is not logged
 		// and there's already an error pending.
