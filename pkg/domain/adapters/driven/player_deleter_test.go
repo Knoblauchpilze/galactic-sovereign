@@ -1,8 +1,10 @@
 package drivenadapters
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
@@ -280,6 +282,56 @@ func TestIT_PlayerDeleter_Delete(t *testing.T) {
 		err := adapter.Delete(t.Context(), uuid.New(), dummyDelete)
 
 		assert.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
+	})
+}
+
+func TestIT_PlayerDeleter_Concurrency(t *testing.T) {
+	t.Run("serializes concurrent deletions on the same player", func(t *testing.T) {
+		adapter, conn := newTestPlayerDeleter(t)
+		player, _ := insertTestPlayerInUniverse(t, conn)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		gate := newExecutionGate(t)
+		firstCallback := func(_ models.Player, _ []models.PlayerFleetImpact) error {
+			gate.enterOnce.Do(func() { close(gate.entered) })
+			<-gate.released
+			return nil
+		}
+		deleteFirst := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return models.SimulationStepResult{}, adapter.Delete(ctx, player.Id, firstCallback)
+		})
+		deleteFirst.run()
+
+		require.True(t, gate.waitUntilEntered(5*time.Second), "first deletion did not reach its callback")
+
+		secondCallback := func(_ models.Player, _ []models.PlayerFleetImpact) error {
+			t.Error("second deletion should not reach its callback")
+			return nil
+		}
+		deleteSecond := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return models.SimulationStepResult{}, adapter.Delete(ctx, player.Id, secondCallback)
+		})
+		deleteSecond.run()
+
+		select {
+		case <-deleteSecond.done:
+			t.Fatalf("second deletion completed while the player was held: %v", deleteSecond.err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		assertPlayerExists(t, conn, player.Id)
+		assertPlanetExists(t, conn, player.Homeworld)
+
+		gate.open()
+		deleteFirst.assertReturnWithNoError(t, 5*time.Second)
+		err := deleteSecond.waitForReturn(t, 5*time.Second)
+		require.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
+
+		assertPlayerDoesNotExist(t, conn, player.Id)
+		assertPlanetDoesNotExist(t, conn, player.Homeworld)
+		assertPlanetIsNotHomeworld(t, conn, player.Homeworld)
 	})
 }
 
