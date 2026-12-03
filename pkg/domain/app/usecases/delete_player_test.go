@@ -38,7 +38,7 @@ func TestUnit_DeletePlayer_Delete(t *testing.T) {
 		require.NoError(t, err, "Actual err: %v", err)
 	})
 
-	t.Run("succeeds when building action is not found", func(t *testing.T) {
+	t.Run("succeeds when player is not found", func(t *testing.T) {
 		suite := setupDeletePlayerTestSuite(t)
 
 		playerId := uuid.New()

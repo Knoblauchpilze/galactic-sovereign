@@ -41,7 +41,6 @@ func (u *DeletePlanetUseCase) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func planetDeletionGuard(step models.SimulationStep) (models.SimulationStepResult, error) {
-	// func planetDeletionGuard(p *models.Planet) error {
 	if step.Planet.Homeworld {
 		return models.SimulationStepResult{}, domainerrors.ErrHomeworldCannotBeDeleted
 	}

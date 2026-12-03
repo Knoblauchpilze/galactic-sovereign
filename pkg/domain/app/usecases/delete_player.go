@@ -3,6 +3,7 @@ package usecases
 import (
 	"context"
 
+	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
 	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
 	"github.com/google/uuid"
@@ -41,6 +42,14 @@ func (u *DeletePlayerUseCase) Delete(ctx context.Context, id uuid.UUID) error {
 	err = u.playerRepo.Delete(ctx, player)
 	if err != nil {
 		return err
+	}
+
+	return nil
+}
+
+func playerDeletionGuard(player models.Player, fleetImpacts []models.PlayerFleetImpact) error {
+	if len(fleetImpacts) > 0 {
+		return domainerrors.ErrFleetInFlight
 	}
 
 	return nil
