@@ -1,6 +1,7 @@
 package drivenadapters
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
@@ -18,14 +19,14 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 		expectedErr error
 	}{
 		{
-			name: "planet with planets",
+			name: "player with planets",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
 				return player, []models.PlayerFleetImpact{}
 			},
 		},
 		{
-			name: "planet with outgoing fleet",
+			name: "player with outgoing fleet",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
 				planet := loadPlanetFromDb(t, conn, player.Homeworld)
@@ -42,7 +43,7 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
-			name: "planet with incoming fleet",
+			name: "player with incoming fleet",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player1, universe := insertTestPlayerInUniverse(t, conn)
 				planet1 := loadPlanetFromDb(t, conn, player1.Homeworld)
@@ -69,7 +70,7 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
-			name: "planet with both outgoing and incoming fleets",
+			name: "player with both outgoing and incoming fleets",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player1, universe := insertTestPlayerInUniverse(t, conn)
 				planet1 := loadPlanetFromDb(t, conn, player1.Homeworld)
@@ -104,7 +105,7 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			expectedErr: domainerrors.ErrFleetInFlight,
 		},
 		{
-			name: "planet with fleet directed towards self",
+			name: "player with fleet directed towards self",
 			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
 				player, _ := insertTestPlayerInUniverse(t, conn)
 				homeworld := loadPlanetFromDb(t, conn, player.Homeworld)
@@ -134,6 +135,19 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			},
 			expectedErr: domainerrors.ErrFleetInFlight,
 		},
+		{
+			name: "player with unrelated fleets",
+			generator: func(t *testing.T, conn database.Connection) (models.Player, []models.PlayerFleetImpact) {
+				player1, universe := insertTestPlayerInUniverse(t, conn)
+
+				player2 := insertTestPlayer(t, conn, universe.Id)
+				planet2 := insertTestPlanet(t, conn, player2.Id, addPlanetHomeworld)
+
+				insertTestFleet(t, conn, planet2)
+
+				return player1, []models.PlayerFleetImpact{}
+			},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -155,6 +169,7 @@ func TestIT_PlayerDeleter_GetBehavior(t *testing.T) {
 			if tc.expectedErr != nil {
 				assert.ErrorIs(t, err, tc.expectedErr, "Actual err: %v", err)
 			} else {
+				assertPlayerDoesNotExist(t, conn, player.Id)
 				require.NoError(t, err, "Actual err: %v", err)
 			}
 
@@ -213,6 +228,52 @@ func TestIT_PlayerDeleter_Delete(t *testing.T) {
 		assertFleetExists(t, conn, fleet.Id)
 	})
 
+	t.Run("does not delete player when callback returns an error", func(t *testing.T) {
+		adapter, conn := newTestPlayerDeleter(t)
+
+		player, _ := insertTestPlayerInUniverse(t, conn)
+
+		errSample := errors.New("stubbed error")
+		errDelete := func(_ models.Player, _ []models.PlayerFleetImpact) error {
+			return errSample
+		}
+		err := adapter.Delete(t.Context(), player.Id, errDelete)
+
+		assert.ErrorIs(t, err, errSample, "Actual err: %v", err)
+		assertPlayerExists(t, conn, player.Id)
+		assertPlanetExists(t, conn, player.Homeworld)
+		assertPlanetIsHomeworld(t, conn, player.Homeworld, player.Id)
+	})
+
+	t.Run("does not delete player when second planet has fleets", func(t *testing.T) {
+		adapter, conn := newTestPlayerDeleter(t)
+
+		player, _ := insertTestPlayerInUniverse(t, conn)
+		homeworld := loadPlanetFromDb(t, conn, player.Homeworld)
+		planet2 := insertTestPlanet(t, conn, player.Id)
+		fleet := insertTestFleet(t, conn, planet2)
+
+		summary := models.PlayerPlanet{
+			Id:         planet2.Id,
+			Name:       planet2.Name,
+			Coordinate: planet2.Coordinate,
+		}
+		player.Planets = append(player.Planets, summary)
+
+		err := adapter.Delete(t.Context(), player.Id, dummyDelete)
+
+		assert.ErrorIs(t, err, domainerrors.ErrFleetInFlight, "Actual err: %v", err)
+
+		playerFromDb := loadPlayerFromDb(t, conn, player.Id)
+		assert.Equal(t, player, playerFromDb)
+		homeworldFromDb := loadPlanetFromDb(t, conn, homeworld.Id)
+		assert.Equal(t, homeworld, homeworldFromDb)
+		planet2FromDb := loadPlanetFromDb(t, conn, planet2.Id)
+		assert.Equal(t, planet2, planet2FromDb)
+		fleetFromDb := loadFleetFromDb(t, conn, fleet.Id)
+		assert.Equal(t, fleet, fleetFromDb)
+	})
+
 	t.Run("returns error when player is not found", func(t *testing.T) {
 		adapter, _ := newTestPlayerDeleter(t)
 
@@ -230,4 +291,17 @@ func newTestPlayerDeleter(t *testing.T) (*PlayerDeleter, database.Connection) {
 
 func dummyDelete(models.Player, []models.PlayerFleetImpact) error {
 	return nil
+}
+
+func loadPlayerFromDb(t *testing.T, conn database.Connection, id uuid.UUID) models.Player {
+	t.Helper()
+
+	tx, err := conn.BeginTx(t.Context())
+	require.NoError(t, err, "Actual err: %v", err)
+	defer tx.Close(t.Context())
+
+	player, err := loadPlayerAndDetails(t.Context(), tx, id)
+	require.NoError(t, err, "Actual err: %v", err)
+
+	return player
 }
