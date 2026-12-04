@@ -57,7 +57,7 @@ func TestUnit_CreatePlayer_Create(t *testing.T) {
 			Universe:  request.Universe,
 			Name:      request.Name,
 			CreatedAt: capturedPlayer.CreatedAt,
-			Version:   0,
+			Version:   1,
 			Homeworld: capturedHomeworld.Id,
 			Planets: []models.PlayerPlanet{
 				{

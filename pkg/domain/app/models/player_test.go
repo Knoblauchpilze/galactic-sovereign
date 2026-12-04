@@ -15,6 +15,7 @@ func TestUnit_Player_CreateHomeworld(t *testing.T) {
 			ApiUser:  uuid.New(),
 			Universe: universe.Id,
 			Name:     "player",
+			Version:  0,
 			Planets:  []PlayerPlanet{},
 		}
 
@@ -93,8 +94,7 @@ func TestUnit_Player_CreateHomeworld(t *testing.T) {
 			Universe:  player.Universe,
 			Name:      player.Name,
 			CreatedAt: player.CreatedAt,
-			// TODO: Increase version?
-			Version:   0,
+			Version:   1,
 			Homeworld: actual.Id,
 			Planets: []PlayerPlanet{
 				{
@@ -111,6 +111,7 @@ func TestUnit_Player_CreateHomeworld(t *testing.T) {
 		universe := sampleUniverse()
 		player := Player{
 			Id:      uuid.New(),
+			Version: 0,
 			Planets: nil,
 		}
 
@@ -122,6 +123,7 @@ func TestUnit_Player_CreateHomeworld(t *testing.T) {
 		assert.Equal(t, actual.Id, player.Homeworld)
 
 		assert.Len(t, player.Planets, 1)
+		assert.Equal(t, 1, player.Version)
 		assert.Equal(t, actual.Id, player.Planets[0].Id)
 		assert.Equal(t, actual.Name, player.Planets[0].Name)
 		assertCoordinateAreWithinRange(t, player.Planets[0].Coordinate, universe.Topology)

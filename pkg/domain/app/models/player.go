@@ -52,6 +52,8 @@ func (p *Player) CreateHomeworld(
 		},
 	}
 
+	p.Version++
+
 	return planet
 }
 
@@ -66,6 +68,8 @@ func (p *Player) Colonize(
 		Name:       planet.Name,
 		Coordinate: planet.Coordinate,
 	})
+
+	p.Version++
 
 	return planet
 }
