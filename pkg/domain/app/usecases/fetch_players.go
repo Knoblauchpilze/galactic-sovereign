@@ -47,7 +47,19 @@ func (u *FetchPlayersUseCase) Get(ctx context.Context, id uuid.UUID) (models.Pla
 }
 
 func (u *FetchPlayersUseCase) ListForApiUser(ctx context.Context, apiUser uuid.UUID) ([]models.Player, error) {
-	// TODO: Use GetByApiUserId to get the list of universes then run each simulation through
-	// ExecuteFleetForUniverse and then get the players.
+	universes, err := u.universeRepo.GetByApiUser(ctx, apiUser)
+	if err != nil {
+		return []models.Player{}, err
+	}
+
+	moment := u.clock.Now(ctx)
+
+	for _, universe := range universes {
+		err = domainservices.AdvanceSimulationForUniverseUntil(ctx, u.simulator, universe, moment)
+		if err != nil {
+			return []models.Player{}, err
+		}
+	}
+
 	return u.playerRepo.ListForApiUser(ctx, apiUser)
 }
