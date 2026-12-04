@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"testing"
+	"time"
 
 	"github.com/Knoblauchpilze/backend-toolkit/pkg/db"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
@@ -232,6 +233,58 @@ func TestIT_UniverseRepository_GetByPlayerId(t *testing.T) {
 	})
 }
 
+func TestIT_UniverseRepository_GetByApiUser(t *testing.T) {
+	t.Run("gets a universe", func(t *testing.T) {
+		repo, conn := newTestUniverseRepository(t)
+
+		p, universe := insertTestPlayerInUniverse(t, conn)
+
+		actual, err := repo.GetByApiUser(t.Context(), p.ApiUser)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expected := []uuid.UUID{universe.Id}
+		assert.Equal(t, expected, actual)
+	})
+
+	t.Run("gets multiple universes when player have same api user", func(t *testing.T) {
+		repo, conn := newTestUniverseRepository(t)
+
+		p1, universe1 := insertTestPlayerInUniverse(t, conn)
+		p2, universe2 := insertTestPlayerInUniverse(t, conn)
+		p2.CreatedAt = p1.CreatedAt.Add(-1 * time.Minute)
+		p2.ApiUser = p1.ApiUser
+		upsertPlayer(t, conn, p2)
+
+		actual, err := repo.GetByApiUser(t.Context(), p1.ApiUser)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expected := []uuid.UUID{universe2.Id, universe1.Id}
+		assert.ElementsMatch(t, expected, actual)
+	})
+
+	t.Run("does not return universe where api user has no player", func(t *testing.T) {
+		repo, conn := newTestUniverseRepository(t)
+
+		p1, universe1 := insertTestPlayerInUniverse(t, conn)
+		insertTestPlayerInUniverse(t, conn)
+
+		actual, err := repo.GetByApiUser(t.Context(), p1.ApiUser)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expected := []uuid.UUID{universe1.Id}
+		assert.Equal(t, expected, actual)
+	})
+
+	t.Run("returns empty list when no api user is not registered in any universe", func(t *testing.T) {
+		repo, _ := newTestUniverseRepository(t)
+
+		actual, err := repo.GetByApiUser(t.Context(), uuid.New())
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, []uuid.UUID{}, actual)
+	})
+}
+
 func TestIT_UniverseRepository_List(t *testing.T) {
 	repo, conn := newTestUniverseRepository(t)
 	u1 := insertTestUniverse(t, conn)
@@ -398,4 +451,14 @@ func assertUniverseDoesNotExist(t *testing.T, conn database.Connection, id uuid.
 	value, err := db.QueryOne[int](t.Context(), conn, sqlQuery, id)
 	require.NoError(t, err, "Actual err: %v", err)
 	require.Zero(t, value)
+}
+
+// upsertPlayer persists the player's last creation time and api user.
+func upsertPlayer(t *testing.T, conn database.Connection, player models.Player) {
+	t.Helper()
+
+	sqlQuery := `UPDATE player SET api_user = $1, created_at = $2 WHERE id = $3`
+	affected, err := conn.Exec(t.Context(), sqlQuery, player.ApiUser, player.CreatedAt, player.Id)
+	require.NoError(t, err, "Actual err: %v", err)
+	require.Equal(t, int64(1), affected)
 }

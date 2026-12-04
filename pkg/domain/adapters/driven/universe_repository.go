@@ -62,6 +62,16 @@ FROM
 WHERE
 	p.id = $1`
 
+	getUniverseByApiUserQuery = `
+SELECT
+	p.universe
+FROM
+	player AS p
+WHERE
+	p.api_user = $1
+ORDER BY
+	p.created_at ASC`
+
 	listResourceQuery = `
 SELECT
 	r.id,
@@ -185,6 +195,15 @@ func (r *UniverseRepository) GetByPlayerId(ctx context.Context, player uuid.UUID
 	}
 
 	return id, nil
+}
+
+func (r *UniverseRepository) GetByApiUser(ctx context.Context, apiUser uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := db.QueryAll[uuid.UUID](ctx, r.conn, getUniverseByApiUserQuery, apiUser)
+	if err != nil {
+		return []uuid.UUID{}, parseDbError(err)
+	}
+
+	return ids, nil
 }
 
 func (r *UniverseRepository) List(ctx context.Context) ([]models.Universe, error) {
