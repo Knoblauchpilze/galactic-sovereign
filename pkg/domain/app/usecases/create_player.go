@@ -7,20 +7,27 @@ import (
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/request"
 	drivenports "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/ports/driven"
+	domainservices "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/services"
 )
 
 type CreatePlayerUseCase struct {
 	playerRepo   drivenports.ForManagingPlayers
 	universeRepo drivenports.ForFetchingUniverses
+	simulator    drivenports.ForExecutingSimulationStep
+	clock        drivenports.ForFetchingTime
 }
 
 func NewCreatePlayerUseCase(
 	playerRepo drivenports.ForManagingPlayers,
 	universeRepo drivenports.ForFetchingUniverses,
+	simulator drivenports.ForExecutingSimulationStep,
+	clock drivenports.ForFetchingTime,
 ) *CreatePlayerUseCase {
 	return &CreatePlayerUseCase{
 		playerRepo:   playerRepo,
 		universeRepo: universeRepo,
+		simulator:    simulator,
+		clock:        clock,
 	}
 }
 
@@ -28,8 +35,6 @@ func (u *CreatePlayerUseCase) Create(
 	ctx context.Context,
 	req request.PlayerCreationRequest,
 ) (models.Player, error) {
-	// TODO: Run the simulation through ExecuteFleetForUniverse and then perform
-	// the creation.
 	player := request.FromPlayerCreationRequest(req)
 
 	universe, err := u.universeRepo.Get(ctx, player.Universe)
@@ -40,7 +45,14 @@ func (u *CreatePlayerUseCase) Create(
 		return models.Player{}, err
 	}
 
-	homeworld := player.CreateHomeworld(universe)
+	moment := u.clock.Now(ctx)
+
+	err = domainservices.AdvanceSimulationForUniverseUntil(ctx, u.simulator, universe.Id, moment)
+	if err != nil {
+		return models.Player{}, err
+	}
+
+	homeworld := player.CreateHomeworld(universe, moment)
 
 	// TODO: Could be that the planet was used, in which case an optimistic lock error will be returned
 	// The actual error will be ErrCoordinateAlreadyUsed. Probably it would make sense to retry. It is

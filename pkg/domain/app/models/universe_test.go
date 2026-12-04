@@ -2,7 +2,6 @@ package models
 
 import (
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -17,123 +16,147 @@ func TestUnit_Universe_CreatePlanet(t *testing.T) {
 	playerId := uuid.New()
 
 	t.Run("creates a homeworld belonging to the player", func(t *testing.T) {
-		u := sampleUniverse()
+		universe := sampleUniverse()
 
-		beforeCreation := time.Now()
-		actual := u.CreatePlanet(playerId, true)
+		actual := universe.CreatePlanet(playerId, t1, true)
 
-		assert.Equal(t, playerId, actual.Player)
-		assert.Equal(t, "homeworld", actual.Name)
-		assert.True(t, actual.Homeworld)
-		assert.True(t, beforeCreation.Before(actual.CreatedAt))
-		assert.Equal(t, actual.CreatedAt, actual.UpdatedAt)
-		assert.Zero(t, actual.Version)
-		assert.Nil(t, actual.BuildingAction)
+		expected := Planet{
+			Id:         actual.Id,
+			Player:     playerId,
+			Name:       "homeworld",
+			Homeworld:  true,
+			Coordinate: actual.Coordinate,
+			Fields:     actual.Fields,
+			CreatedAt:  t1,
+			UpdatedAt:  t1,
+			Version:    0,
+			Resources: []PlanetResource{
+				{
+					Resource: universe.Resources[0].Id,
+					Amount:   float64(universe.Resources[0].StartAmount),
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Amount:   float64(universe.Resources[1].StartAmount),
+				},
+			},
+			Storages: []PlanetResourceStorage{
+				{
+					Resource: universe.Resources[0].Id,
+					Storage:  universe.Resources[0].StartStorage,
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Storage:  universe.Resources[1].StartStorage,
+				},
+			},
+			Productions: []PlanetResourceProduction{
+				{
+					Resource:   universe.Resources[0].Id,
+					Production: universe.Resources[0].StartProduction,
+				},
+				{
+					Resource:   universe.Resources[1].Id,
+					Production: universe.Resources[1].StartProduction,
+				},
+			},
+			Buildings: []PlanetBuilding{
+				{
+					Building: universe.Buildings[0].Id,
+					Level:    0,
+				},
+				{
+					Building: universe.Buildings[1].Id,
+					Level:    0,
+				},
+			},
+			Ships: []PlanetShip{
+				{
+					Ship:  universe.Ships[0].Id,
+					Count: 0,
+				},
+				{
+					Ship:  universe.Ships[1].Id,
+					Count: 0,
+				},
+			},
+			BuildingAction: nil,
+			ShipActions:    nil,
+		}
+		assert.Equal(t, expected, actual)
+		assertCoordinateAreWithinRange(t, actual.Coordinate, universe.Topology)
 	})
 
 	t.Run("creates a colony belonging to the player", func(t *testing.T) {
-		u := sampleUniverse()
+		universe := sampleUniverse()
 
-		beforeCreation := time.Now()
-		actual := u.CreatePlanet(playerId, false)
+		actual := universe.CreatePlanet(playerId, t1, false)
 
-		assert.Equal(t, playerId, actual.Player)
-		assert.Equal(t, "colony", actual.Name)
-		assert.False(t, actual.Homeworld)
-		assert.True(t, beforeCreation.Before(actual.CreatedAt))
-		assert.Equal(t, actual.CreatedAt, actual.UpdatedAt)
-		assert.Zero(t, actual.Version)
-		assert.Nil(t, actual.BuildingAction)
-	})
-
-	t.Run("assigns start amount for each resource", func(t *testing.T) {
-		u := sampleUniverse()
-
-		actual := u.CreatePlanet(playerId, false)
-
-		expected := []PlanetResource{
-			{
-				Resource: metalResourceId,
-				Amount:   145,
+		expected := Planet{
+			Id:         actual.Id,
+			Player:     playerId,
+			Name:       "colony",
+			Homeworld:  false,
+			Coordinate: actual.Coordinate,
+			Fields:     actual.Fields,
+			CreatedAt:  t1,
+			UpdatedAt:  t1,
+			Version:    0,
+			Resources: []PlanetResource{
+				{
+					Resource: universe.Resources[0].Id,
+					Amount:   float64(universe.Resources[0].StartAmount),
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Amount:   float64(universe.Resources[1].StartAmount),
+				},
 			},
-			{
-				Resource: crystalResourceId,
-				Amount:   325,
+			Storages: []PlanetResourceStorage{
+				{
+					Resource: universe.Resources[0].Id,
+					Storage:  universe.Resources[0].StartStorage,
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Storage:  universe.Resources[1].StartStorage,
+				},
 			},
+			Productions: []PlanetResourceProduction{
+				{
+					Resource:   universe.Resources[0].Id,
+					Production: universe.Resources[0].StartProduction,
+				},
+				{
+					Resource:   universe.Resources[1].Id,
+					Production: universe.Resources[1].StartProduction,
+				},
+			},
+			Buildings: []PlanetBuilding{
+				{
+					Building: universe.Buildings[0].Id,
+					Level:    0,
+				},
+				{
+					Building: universe.Buildings[1].Id,
+					Level:    0,
+				},
+			},
+			Ships: []PlanetShip{
+				{
+					Ship:  universe.Ships[0].Id,
+					Count: 0,
+				},
+				{
+					Ship:  universe.Ships[1].Id,
+					Count: 0,
+				},
+			},
+			BuildingAction: nil,
+			ShipActions:    nil,
 		}
-		assert.Equal(t, expected, actual.Resources)
-	})
-
-	t.Run("assigns start storage for each resource", func(t *testing.T) {
-		u := sampleUniverse()
-
-		actual := u.CreatePlanet(playerId, false)
-
-		expected := []PlanetResourceStorage{
-			{
-				Resource: metalResourceId,
-				Storage:  123,
-			},
-			{
-				Resource: crystalResourceId,
-				Storage:  421,
-			},
-		}
-		assert.Equal(t, expected, actual.Storages)
-	})
-
-	t.Run("assigns start production for each resource", func(t *testing.T) {
-		u := sampleUniverse()
-
-		actual := u.CreatePlanet(playerId, false)
-
-		expected := []PlanetResourceProduction{
-			{
-				Resource:   metalResourceId,
-				Production: 985,
-			},
-			{
-				Resource:   crystalResourceId,
-				Production: 752,
-			},
-		}
-		assert.Equal(t, expected, actual.Productions)
-	})
-
-	t.Run("creates each building with level 0", func(t *testing.T) {
-		u := sampleUniverse()
-
-		actual := u.CreatePlanet(playerId, false)
-
-		expected := []PlanetBuilding{
-			{
-				Building: u.Buildings[0].Id,
-				Level:    0,
-			},
-			{
-				Building: u.Buildings[1].Id,
-				Level:    0,
-			},
-		}
-		assert.Equal(t, expected, actual.Buildings)
-	})
-
-	t.Run("creates each ship with level 0", func(t *testing.T) {
-		u := sampleUniverse()
-
-		actual := u.CreatePlanet(playerId, false)
-
-		expected := []PlanetShip{
-			{
-				Ship:  u.Ships[0].Id,
-				Count: 0,
-			},
-			{
-				Ship:  u.Ships[1].Id,
-				Count: 0,
-			},
-		}
-		assert.Equal(t, expected, actual.Ships)
+		assert.Equal(t, expected, actual)
+		assertCoordinateAreWithinRange(t, actual.Coordinate, universe.Topology)
 	})
 
 	t.Run("creates a planet at a free spot", func(t *testing.T) {
@@ -149,7 +172,7 @@ func TestUnit_Universe_CreatePlanet(t *testing.T) {
 			},
 		}
 
-		actual := u.CreatePlanet(playerId, false)
+		actual := u.CreatePlanet(playerId, t1, false)
 
 		expected := Coordinate{
 			Galaxy:      0,
@@ -277,6 +300,11 @@ func sampleBuildings() []Building {
 					Scale:    1500.0,
 					Progress: 26.4,
 				},
+			},
+			ShipSpeedup: &BuildingShipSpeedup{
+				Scaling:  LinearScaling,
+				Base:     12.0,
+				Progress: 26.0,
 			},
 		},
 	}

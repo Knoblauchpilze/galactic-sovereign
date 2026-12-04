@@ -28,9 +28,7 @@ type UniverseTopology struct {
 	Orbits       int
 }
 
-func (u Universe) CreatePlanet(player uuid.UUID, homeworld bool) Planet {
-	createdAt := time.Now()
-
+func (u Universe) CreatePlanet(player uuid.UUID, moment time.Time, homeworld bool) Planet {
 	planetId := uuid.New()
 
 	coordinate := u.OccupancyMap.PickPosition(planetId)
@@ -90,8 +88,8 @@ func (u Universe) CreatePlanet(player uuid.UUID, homeworld bool) Planet {
 		Homeworld:      homeworld,
 		Coordinate:     coordinate,
 		Fields:         fields,
-		CreatedAt:      createdAt,
-		UpdatedAt:      createdAt,
+		CreatedAt:      moment,
+		UpdatedAt:      moment,
 		Version:        0,
 		Resources:      planetResources,
 		Storages:       planetStorages,

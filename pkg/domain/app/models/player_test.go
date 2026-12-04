@@ -8,44 +8,123 @@ import (
 )
 
 func TestUnit_Player_CreateHomeworld(t *testing.T) {
-	u := sampleUniverse()
-
 	t.Run("creates a homeworld belonging to the player", func(t *testing.T) {
-		p := Player{
-			Id:      uuid.New(),
-			Planets: []PlayerPlanet{},
+		universe := sampleUniverse()
+		player := Player{
+			Id:       uuid.New(),
+			ApiUser:  uuid.New(),
+			Universe: universe.Id,
+			Name:     "player",
+			Planets:  []PlayerPlanet{},
 		}
 
-		actual := p.CreateHomeworld(u)
+		actual := player.CreateHomeworld(universe, t1)
 
-		assert.Equal(t, p.Id, actual.Player)
-		assert.True(t, actual.Homeworld)
-		assert.Equal(t, "homeworld", actual.Name)
-		assert.Equal(t, actual.Id, p.Homeworld)
+		expected := Planet{
+			Id:         actual.Id,
+			Player:     player.Id,
+			Name:       "homeworld",
+			Homeworld:  true,
+			Coordinate: actual.Coordinate,
+			Fields:     actual.Fields,
+			CreatedAt:  t1,
+			UpdatedAt:  t1,
+			Version:    0,
+			Resources: []PlanetResource{
+				{
+					Resource: universe.Resources[0].Id,
+					Amount:   float64(universe.Resources[0].StartAmount),
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Amount:   float64(universe.Resources[1].StartAmount),
+				},
+			},
+			Storages: []PlanetResourceStorage{
+				{
+					Resource: universe.Resources[0].Id,
+					Storage:  universe.Resources[0].StartStorage,
+				},
+				{
+					Resource: universe.Resources[1].Id,
+					Storage:  universe.Resources[1].StartStorage,
+				},
+			},
+			Productions: []PlanetResourceProduction{
+				{
+					Resource:   universe.Resources[0].Id,
+					Production: universe.Resources[0].StartProduction,
+				},
+				{
+					Resource:   universe.Resources[1].Id,
+					Production: universe.Resources[1].StartProduction,
+				},
+			},
+			Buildings: []PlanetBuilding{
+				{
+					Building: universe.Buildings[0].Id,
+					Level:    0,
+				},
+				{
+					Building: universe.Buildings[1].Id,
+					Level:    0,
+				},
+			},
+			Ships: []PlanetShip{
+				{
+					Ship:  universe.Ships[0].Id,
+					Count: 0,
+				},
+				{
+					Ship:  universe.Ships[1].Id,
+					Count: 0,
+				},
+			},
+			BuildingAction: nil,
+			ShipActions:    nil,
+		}
+		assert.Equal(t, expected, actual)
+		assertCoordinateAreWithinRange(t, actual.Coordinate, universe.Topology)
+		assertCoordinateAreWithinRange(t, player.Planets[0].Coordinate, universe.Topology)
 
-		assert.Len(t, p.Planets, 1)
-		assert.Equal(t, actual.Id, p.Planets[0].Id)
-		assert.Equal(t, actual.Name, p.Planets[0].Name)
-		assertPlanetIsWithinRange(t, p.Planets[0], u.Topology)
+		expectedPlayer := Player{
+			Id:        player.Id,
+			ApiUser:   player.ApiUser,
+			Universe:  player.Universe,
+			Name:      player.Name,
+			CreatedAt: player.CreatedAt,
+			// TODO: Increase version?
+			Version:   0,
+			Homeworld: actual.Id,
+			Planets: []PlayerPlanet{
+				{
+					Id:         actual.Id,
+					Name:       actual.Name,
+					Coordinate: actual.Coordinate,
+				},
+			},
+		}
+		assert.Equal(t, expectedPlayer, player)
 	})
 
 	t.Run("assigns planet when slice is nil", func(t *testing.T) {
-		p := Player{
+		universe := sampleUniverse()
+		player := Player{
 			Id:      uuid.New(),
 			Planets: nil,
 		}
 
-		actual := p.CreateHomeworld(u)
+		actual := player.CreateHomeworld(universe, t1)
 
-		assert.Equal(t, p.Id, actual.Player)
+		assert.Equal(t, player.Id, actual.Player)
 		assert.True(t, actual.Homeworld)
 		assert.Equal(t, "homeworld", actual.Name)
-		assert.Equal(t, actual.Id, p.Homeworld)
+		assert.Equal(t, actual.Id, player.Homeworld)
 
-		assert.Len(t, p.Planets, 1)
-		assert.Equal(t, actual.Id, p.Planets[0].Id)
-		assert.Equal(t, actual.Name, p.Planets[0].Name)
-		assertPlanetIsWithinRange(t, p.Planets[0], u.Topology)
+		assert.Len(t, player.Planets, 1)
+		assert.Equal(t, actual.Id, player.Planets[0].Id)
+		assert.Equal(t, actual.Name, player.Planets[0].Name)
+		assertCoordinateAreWithinRange(t, player.Planets[0].Coordinate, universe.Topology)
 	})
 }
 
@@ -59,7 +138,7 @@ func TestUnit_Player_Colonize(t *testing.T) {
 			Planets:   []PlayerPlanet{},
 		}
 
-		actual := p.Colonize(u)
+		actual := p.Colonize(u, t1)
 
 		assert.Equal(t, p.Id, actual.Player)
 		assert.False(t, actual.Homeworld)
@@ -69,7 +148,7 @@ func TestUnit_Player_Colonize(t *testing.T) {
 		assert.Len(t, p.Planets, 1)
 		assert.Equal(t, actual.Id, p.Planets[0].Id)
 		assert.Equal(t, actual.Name, p.Planets[0].Name)
-		assertPlanetIsWithinRange(t, p.Planets[0], u.Topology)
+		assertCoordinateAreWithinRange(t, p.Planets[0].Coordinate, u.Topology)
 	})
 
 	t.Run("assigns planet when slice is nil", func(t *testing.T) {
@@ -79,7 +158,7 @@ func TestUnit_Player_Colonize(t *testing.T) {
 			Planets:   nil,
 		}
 
-		actual := p.Colonize(u)
+		actual := p.Colonize(u, t1)
 
 		assert.Equal(t, p.Id, actual.Player)
 		assert.False(t, actual.Homeworld)
@@ -89,7 +168,7 @@ func TestUnit_Player_Colonize(t *testing.T) {
 		assert.Len(t, p.Planets, 1)
 		assert.Equal(t, actual.Id, p.Planets[0].Id)
 		assert.Equal(t, actual.Name, p.Planets[0].Name)
-		assertPlanetIsWithinRange(t, p.Planets[0], u.Topology)
+		assertCoordinateAreWithinRange(t, p.Planets[0].Coordinate, u.Topology)
 	})
 
 	t.Run("assigns planet when multiple planets already exist", func(t *testing.T) {
@@ -108,7 +187,7 @@ func TestUnit_Player_Colonize(t *testing.T) {
 			Planets:   []PlayerPlanet{homeworld},
 		}
 
-		actual := p.Colonize(u)
+		actual := p.Colonize(u, t1)
 
 		assert.Equal(t, p.Id, actual.Player)
 		assert.False(t, actual.Homeworld)
@@ -119,21 +198,21 @@ func TestUnit_Player_Colonize(t *testing.T) {
 		assert.Equal(t, homeworld, p.Planets[0])
 		assert.Equal(t, actual.Id, p.Planets[1].Id)
 		assert.Equal(t, actual.Name, p.Planets[1].Name)
-		assertPlanetIsWithinRange(t, p.Planets[1], u.Topology)
+		assertCoordinateAreWithinRange(t, p.Planets[1].Coordinate, u.Topology)
 	})
 }
 
-func assertPlanetIsWithinRange(
+func assertCoordinateAreWithinRange(
 	t *testing.T,
-	actual PlayerPlanet,
+	actual Coordinate,
 	topology UniverseTopology,
 ) {
 	t.Helper()
 
-	assert.GreaterOrEqual(t, actual.Coordinate.Galaxy, 0, "Galaxy is not within bounds: %v, %v", actual.Coordinate, topology)
-	assert.Less(t, actual.Coordinate.Galaxy, topology.Galaxies, "Galaxy is not within bounds: %v, %v", actual.Coordinate, topology)
-	assert.GreaterOrEqual(t, actual.Coordinate.SolarSystem, 0, "Solar system is not within bounds: %v, %v", actual.Coordinate, topology)
-	assert.Less(t, actual.Coordinate.SolarSystem, topology.SolarSystems, "Solar system is not within bounds: %v, %v", actual.Coordinate, topology)
-	assert.GreaterOrEqual(t, actual.Coordinate.Position, 0, "Orbit is not within bounds: %v, %v", actual.Coordinate, topology)
-	assert.Less(t, actual.Coordinate.Position, topology.Orbits, "Orbit is not within bounds: %v, %v", actual.Coordinate, topology)
+	assert.GreaterOrEqual(t, actual.Galaxy, 0, "Galaxy is not within bounds: %v, %v", actual, topology)
+	assert.Less(t, actual.Galaxy, topology.Galaxies, "Galaxy is not within bounds: %v, %v", actual, topology)
+	assert.GreaterOrEqual(t, actual.SolarSystem, 0, "Solar system is not within bounds: %v, %v", actual, topology)
+	assert.Less(t, actual.SolarSystem, topology.SolarSystems, "Solar system is not within bounds: %v, %v", actual, topology)
+	assert.GreaterOrEqual(t, actual.Position, 0, "Orbit is not within bounds: %v, %v", actual, topology)
+	assert.Less(t, actual.Position, topology.Orbits, "Orbit is not within bounds: %v, %v", actual, topology)
 }

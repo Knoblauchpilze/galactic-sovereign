@@ -39,8 +39,9 @@ type Player struct {
 
 func (p *Player) CreateHomeworld(
 	universe Universe,
+	moment time.Time,
 ) Planet {
-	planet := universe.CreatePlanet(p.Id, true)
+	planet := universe.CreatePlanet(p.Id, moment, true)
 
 	p.Homeworld = planet.Id
 	p.Planets = []PlayerPlanet{
@@ -56,8 +57,9 @@ func (p *Player) CreateHomeworld(
 
 func (p *Player) Colonize(
 	universe Universe,
+	moment time.Time,
 ) Planet {
-	planet := universe.CreatePlanet(p.Id, false)
+	planet := universe.CreatePlanet(p.Id, moment, false)
 
 	p.Planets = append(p.Planets, PlayerPlanet{
 		Id:         planet.Id,

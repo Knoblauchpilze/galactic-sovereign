@@ -68,7 +68,7 @@ func registerPlayersRoutes(
 	simulator := drivenadapters.NewSimulationStepExecutor(conn)
 	clock := drivenadapters.NewTimeAdapter()
 
-	createUsecase := usecases.NewCreatePlayerUseCase(playerRepo, universeRepo)
+	createUsecase := usecases.NewCreatePlayerUseCase(playerRepo, universeRepo, simulator, clock)
 	fetchUsecase := usecases.NewFetchPlayersUseCase(playerRepo, universeRepo, simulator, clock)
 	deleteUsecase := usecases.NewDeletePlayerUseCase(universeRepo, simulator, clock, playerDeleter)
 
