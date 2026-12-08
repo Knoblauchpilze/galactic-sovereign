@@ -154,6 +154,7 @@ func listPlayersForApiUser(c *gin.Context, usecase drivingports.ForFetchingPlaye
 //	@Param			id	path		string	true	"Player id (UUID)"	Format(uuid)
 //	@Success		204
 //	@Failure		400	{object}	rest.ResponseEnvelope[string]
+//	@Failure		409	{object}	rest.ResponseEnvelope[string]
 //	@Failure		500	{object}	rest.ResponseEnvelope[string]
 //	@Router			/players/{id} [delete]
 func deletePlayer(c *gin.Context, usecase drivingports.ForDeletingPlayer) {
@@ -166,6 +167,11 @@ func deletePlayer(c *gin.Context, usecase drivingports.ForDeletingPlayer) {
 
 	err = usecase.Delete(c.Request.Context(), id)
 	if err != nil {
+		if err == domainerrors.ErrFleetInFlight {
+			c.AbortWithStatusJSON(http.StatusConflict, "fleet in flight from or to a planet")
+			return
+		}
+
 		logError(c.Request, "Failed to delete player", slog.Any("error", err))
 		c.AbortWithStatusJSON(http.StatusInternalServerError, "failed to delete player")
 		return

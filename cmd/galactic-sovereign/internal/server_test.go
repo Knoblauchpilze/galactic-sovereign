@@ -573,8 +573,14 @@ func TestIT_Server(t *testing.T) {
 		// Failure to delete the source of the fleet
 		assertDeleteStatus(t, urlFor(baseUrl, "planets", colony1.Id.String()), http.StatusConflict)
 
+		// Failure to delete the player owning the source of the fleet
+		assertDeleteStatus(t, urlFor(baseUrl, "players", player1.Id.String()), http.StatusConflict)
+
 		// Failure to delete the destination of the fleet
 		assertDeleteStatus(t, urlFor(baseUrl, "planets", colony2.Id.String()), http.StatusConflict)
+
+		// Failure to delete the player owning the destination of the fleet
+		assertDeleteStatus(t, urlFor(baseUrl, "players", player2.Id.String()), http.StatusConflict)
 	})
 }
 
