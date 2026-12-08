@@ -108,9 +108,10 @@ FROM
 	INNER JOIN fleet_destination AS fd ON fd.fleet = f.id
 	LEFT JOIN planet AS pdest ON pdest.id = fd.planet
 	INNER JOIN fleet_event AS fe ON fe.fleet = f.id
+	INNER JOIN fleet_flight AS ff ON ff.fleet = f.id
 WHERE
 	psource.player = $1
-	OR pdest.player = $1
+	OR (pdest.player = $1 AND ff.status = 'OUTBOUND')
 ORDER BY
 	fe.next_event_at,
 	f.created_at,

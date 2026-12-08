@@ -112,6 +112,29 @@ func TestIT_FleetRepository_ListForPlayer(t *testing.T) {
 		assert.Empty(t, actual)
 	})
 
+	t.Run("does not return returning fleet with a planet of the player as destination", func(t *testing.T) {
+		repo, conn := newTestFleetRepository(t)
+
+		planet1, player1, universe := insertTestPlanetForPlayer(t, conn)
+		player2 := insertTestPlayer(t, conn, universe.Id)
+		planet2 := insertTestPlanet(t, conn, player2.Id, addPlanetHomeworld)
+
+		fleet := insertTestFleet(t, conn, planet2)
+		fleet.Destination = models.FleetDestination{
+			Coordinate: planet1.Coordinate,
+			Target:     &planet1.Id,
+		}
+		upsertFleetDestination(t, conn, fleet)
+		fleet.UpdatedAt = fleet.Schedule.ArrivalAt
+		fleet.Schedule.Status = models.StatusReturning
+		upsertFleetSchedule(t, conn, fleet)
+
+		actual, err := repo.ListForPlayer(t.Context(), player1.Id)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, []models.Fleet{}, actual)
+	})
+
 	t.Run("returns fleet only once when source and target belong to the player", func(t *testing.T) {
 		repo, conn := newTestFleetRepository(t)
 
