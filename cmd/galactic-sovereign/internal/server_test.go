@@ -12,15 +12,12 @@ import (
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driving/dtos"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
 	integrationdb "github.com/Knoblauchpilze/galactic-sovereign/pkg/testing/integrationdb"
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestIT_Server(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
 	dbContainer := integrationdb.NewDatabaseSharedContainer(t)
 
 	t.Run("create a player and assert homeworld properties", func(t *testing.T) {

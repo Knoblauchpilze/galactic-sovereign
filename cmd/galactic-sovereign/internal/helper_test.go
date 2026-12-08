@@ -17,6 +17,7 @@ import (
 	"github.com/Knoblauchpilze/backend-toolkit/pkg/server"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -36,6 +37,7 @@ var (
 
 func TestMain(m *testing.M) {
 	code := m.Run()
+	gin.SetMode(gin.TestMode)
 	os.Exit(code)
 }
 
