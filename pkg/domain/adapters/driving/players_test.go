@@ -507,7 +507,7 @@ func TestUnit_Players_DeletePlayer(t *testing.T) {
 
 		assert.Equal(t, http.StatusConflict, rw.Code)
 		actual := decodeResponseBody[string](t, rw)
-		assert.Equal(t, "fleet in flight from or to the planet", actual)
+		assert.Equal(t, "fleet in flight from or to a planet", actual)
 	})
 
 	t.Run("returns 500 when use case fails", func(t *testing.T) {
