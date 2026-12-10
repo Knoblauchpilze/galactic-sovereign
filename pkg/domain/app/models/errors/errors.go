@@ -43,6 +43,7 @@ const (
 	unsupportedFleetEventType    errors.ErrorCode = 638
 	invalidSimulationStepResult  errors.ErrorCode = 639
 	noFleetEvent                 errors.ErrorCode = 640
+	invalidFleetCargo            errors.ErrorCode = 641
 )
 
 var (
@@ -86,4 +87,5 @@ var (
 	ErrUnsupportedFleetEventType   = errors.FromCode(unsupportedFleetEventType)
 	ErrInvalidSimulationStepResult = errors.FromCode(invalidSimulationStepResult)
 	ErrNoFleetEvent                = errors.FromCode(noFleetEvent)
+	ErrInvalidFleetCargo           = errors.FromCode(invalidFleetCargo)
 )

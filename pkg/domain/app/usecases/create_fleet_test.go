@@ -246,6 +246,8 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 		assert.Equal(t, expected, actual)
 	})
 
+	// TODO: Deduct cargo from planet
+
 	t.Run("returns error when destination coordinates are out of bounds", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)
 
@@ -283,6 +285,60 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 
 		assert.ErrorIs(t, err, domainerrors.ErrCoordinatesOutOfBound, "Actual err: %v", err)
 	})
+
+	t.Run("returns error when cargo is too big for ships", func(t *testing.T) {
+		suite := setupCreateFleetTestSuite(t)
+
+		planet := models.Planet{Id: uuid.New()}
+
+		req := models.FleetOrder{
+			Destination: models.Coordinate{
+				Galaxy:      0,
+				SolarSystem: 0,
+				Position:    5,
+			},
+			Ships: []models.FleetShip{
+				{Ship: uuid.New(), Count: 1},
+				{Ship: uuid.New(), Count: 2},
+			},
+			Cargo: []models.FleetResource{
+				{
+					Resource: uuid.New(),
+					Amount:   14,
+				},
+			},
+		}
+
+		universe := models.Universe{
+			Id: uuid.New(),
+			Topology: models.UniverseTopology{
+				Galaxies:     1,
+				SolarSystems: 1,
+				Orbits:       10,
+			},
+			Ships: []models.Ship{
+				{
+					Id:    req.Ships[0].Ship,
+					Cargo: 11,
+				},
+				{
+					Id:    req.Ships[1].Ship,
+					Cargo: 1,
+				},
+			},
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlanetId(gomock.Any(), planet.Id).
+			Times(1).
+			Return(universe, nil)
+
+		_, err := suite.usecase.Create(t.Context(), planet.Id, req)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidFleetCargo, "Actual err: %v", err)
+	})
+
+	// TODO: Returns error when cargo is too big for planet
 
 	t.Run("returns error when fleet ship does not exist", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)

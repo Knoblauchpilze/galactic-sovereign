@@ -42,6 +42,10 @@ func (u *CreateFleetUseCase) Create(
 		return models.Fleet{}, domainerrors.ErrCoordinatesOutOfBound
 	}
 
+	if !order.ValidateCargo(universe.Ships) {
+		return models.Fleet{}, domainerrors.ErrInvalidFleetCargo
+	}
+
 	speed, err := domainservices.DetermineFleetSpeed(order, universe.Ships)
 	if err != nil {
 		return models.Fleet{}, err
