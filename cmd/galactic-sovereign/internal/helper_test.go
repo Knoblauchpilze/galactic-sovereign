@@ -17,6 +17,7 @@ import (
 	"github.com/Knoblauchpilze/backend-toolkit/pkg/server"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
+	integrationdb "github.com/Knoblauchpilze/galactic-sovereign/pkg/testing/integrationdb"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -33,12 +34,20 @@ var (
 	shipyardId  = uuid.MustParse("58d75842-6dc0-4ac0-b36d-55f91b8d060d")
 
 	lightFighterId = uuid.MustParse("a31de13b-5905-4468-99c5-d1d1e529b36e")
+
+	sharedDbContainer = &integrationdb.Suite{}
 )
 
 func TestMain(m *testing.M) {
 	code := m.Run()
 	gin.SetMode(gin.TestMode)
+	sharedDbContainer.Teardown()
 	os.Exit(code)
+}
+
+func newTestConnection(t *testing.T) database.Connection {
+	t.Helper()
+	return sharedDbContainer.NewTestConnection(t)
 }
 
 // urlFor builds a URL under the test server's base path.

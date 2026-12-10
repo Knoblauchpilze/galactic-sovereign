@@ -11,17 +11,14 @@ import (
 
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driving/dtos"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
-	integrationdb "github.com/Knoblauchpilze/galactic-sovereign/pkg/testing/integrationdb"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestIT_Server(t *testing.T) {
-	dbContainer := integrationdb.NewDatabaseSharedContainer(t)
-
 	t.Run("create a player and assert homeworld properties", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -55,7 +52,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a building action and cancel it", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -104,7 +101,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a player and a building action and delete the player", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -145,7 +142,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a player and a ship action", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -203,7 +200,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a player and a ship action and delete the player", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -257,7 +254,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a player and a ship action and delete the planet", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -302,7 +299,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("ships actions are ordered by creation date", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -358,9 +355,12 @@ func TestIT_Server(t *testing.T) {
 		)
 		assert.Equal(t, homeworld.ShipActions, []dtos.ShipActionDtoResponse{action1, action2})
 	})
+}
+
+func TestIT_Server_Fleets(t *testing.T) {
 
 	t.Run("create a fleet with a planet as destination", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -462,7 +462,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("create a fleet with an empty destination", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
@@ -526,7 +526,7 @@ func TestIT_Server(t *testing.T) {
 	})
 
 	t.Run("prevent deletion of planet when a fleet is in flight", func(t *testing.T) {
-		conn := dbContainer.NewTestConnection(t)
+		conn := newTestConnection(t)
 		conf := newTestServerConfig()
 
 		s := CreateGameServer(conf, conn, slog.Default())
