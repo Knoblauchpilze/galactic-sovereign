@@ -481,7 +481,9 @@ func TestIT_Server(t *testing.T) {
 		fleetReq := dtos.FleetDtoRequest{
 			Mission: dtos.MissionColonize,
 			Destination: dtos.FleetDestinationDtoRequest{
-				Galaxy:      new(player.Planets[0].Coordinate.Galaxy + 1),
+				// The modulo allows to wrap when the planet is in the last galaxy of
+				// the universe. Oberon has 9 galaxies.
+				Galaxy:      new((player.Planets[0].Coordinate.Galaxy + 1) % 9),
 				SolarSystem: &player.Planets[0].Coordinate.SolarSystem,
 				Position:    &player.Planets[0].Coordinate.Position,
 			},
