@@ -481,7 +481,7 @@ func TestIT_Server(t *testing.T) {
 		fleetReq := dtos.FleetDtoRequest{
 			Mission: dtos.MissionColonize,
 			Destination: dtos.FleetDestinationDtoRequest{
-				Galaxy:      new(player.Planets[0].Coordinate.Galaxy + 1),
+				Galaxy:      new((player.Planets[0].Coordinate.Galaxy + 1) % 9), // oberon has 9 galaxies
 				SolarSystem: &player.Planets[0].Coordinate.SolarSystem,
 				Position:    &player.Planets[0].Coordinate.Position,
 			},
