@@ -902,6 +902,10 @@ const docTemplate = `{
                         "type": "array",
                         "uniqueItems": false
                     },
+                    "cargo": {
+                        "minimum": 0,
+                        "type": "integer"
+                    },
                     "costs": {
                         "items": {
                             "$ref": "#/components/schemas/dtos.ShipCostDtoResponse"
@@ -925,6 +929,7 @@ const docTemplate = `{
                 "required": [
                     "base_speed",
                     "building_requirements",
+                    "cargo",
                     "costs",
                     "created_at",
                     "id",

@@ -189,6 +189,7 @@ func toShipResponse(
 		Name:                 ship.Name,
 		CreatedAt:            ship.CreatedAt,
 		BaseSpeed:            ship.BaseSpeed,
+		Cargo:                ship.Cargo,
 		Costs:                toShipCostsResponse(ship.Costs),
 		BuildingRequirements: toShipBuildingRequirementsResponse(ship.BuildingRequirements),
 	}

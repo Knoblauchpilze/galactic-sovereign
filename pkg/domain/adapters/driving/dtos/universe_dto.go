@@ -93,6 +93,7 @@ type ShipDtoResponse struct {
 	CreatedAt time.Time `json:"created_at" format:"date-time" binding:"required"`
 
 	BaseSpeed            int                                  `json:"base_speed" binding:"required" minimum:"1"`
+	Cargo                int                                  `json:"cargo" binding:"required" minimum:"0"`
 	Costs                []ShipCostDtoResponse                `json:"costs" binding:"required"`
 	BuildingRequirements []ShipBuildingRequirementDtoResponse `json:"building_requirements" binding:"required"`
 }

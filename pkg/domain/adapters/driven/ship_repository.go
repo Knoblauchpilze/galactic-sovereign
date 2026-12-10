@@ -16,7 +16,8 @@ SELECT
 	id,
 	name,
 	created_at,
-	base_speed
+	base_speed,
+	cargo
 FROM
 	ship
 WHERE
@@ -27,7 +28,8 @@ SELECT
 	id,
 	name,
 	created_at,
-	base_speed
+	base_speed,
+	cargo
 FROM
 	ship
 ORDER BY

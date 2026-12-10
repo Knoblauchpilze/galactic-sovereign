@@ -13,6 +13,7 @@ type Ship struct {
 	CreatedAt time.Time
 
 	BaseSpeed int
+	Cargo     int
 
 	Costs                []ShipCost
 	BuildingRequirements []ShipBuildingRequirement

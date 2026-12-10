@@ -12,6 +12,7 @@ type DbShip struct {
 	Name      string
 	CreatedAt time.Time
 	BaseSpeed int
+	Cargo     int
 }
 
 func (s DbShip) ToDomain() models.Ship {
@@ -20,5 +21,6 @@ func (s DbShip) ToDomain() models.Ship {
 		Name:      s.Name,
 		CreatedAt: s.CreatedAt,
 		BaseSpeed: s.BaseSpeed,
+		Cargo:     s.Cargo,
 	}
 }

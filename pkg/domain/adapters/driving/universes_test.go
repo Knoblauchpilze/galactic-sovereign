@@ -309,6 +309,7 @@ func TestUnit_Universes_GetUniverse(t *testing.T) {
 					Name:      "ship",
 					CreatedAt: yetAnotherTime,
 					BaseSpeed: 1235,
+					Cargo:     134,
 					Costs: []models.ShipCost{
 						{
 							Resource: shipCostResourceId,
@@ -397,6 +398,7 @@ func TestUnit_Universes_GetUniverse(t *testing.T) {
 					Name:      "ship",
 					CreatedAt: yetAnotherTime,
 					BaseSpeed: 1235,
+					Cargo:     134,
 					Costs: []dtos.ShipCostDtoResponse{
 						{
 							Resource: shipCostResourceId,
@@ -505,6 +507,7 @@ func TestUnit_Universes_ListUniverses(t *testing.T) {
 						Name:      "ship",
 						CreatedAt: yetAnotherTime,
 						BaseSpeed: 9876,
+						Cargo:     3257,
 						Costs: []models.ShipCost{
 							{
 								Resource: uuid.New(),
@@ -588,6 +591,7 @@ func TestUnit_Universes_ListUniverses(t *testing.T) {
 						Name:      universes[1].Ships[0].Name,
 						CreatedAt: universes[1].Ships[0].CreatedAt,
 						BaseSpeed: universes[1].Ships[0].BaseSpeed,
+						Cargo:     universes[1].Ships[0].Cargo,
 						Costs: []dtos.ShipCostDtoResponse{
 							{
 								Resource: universes[1].Ships[0].Costs[0].Resource,
