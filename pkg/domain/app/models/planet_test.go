@@ -1285,6 +1285,8 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		assert.Equal(t, expectedShips, p.Ships)
 	})
 
+	// TODO: Add tests for not enough resources for cargo and not enough cargo in ships
+
 	t.Run("returns fleet with expected arrival and return times", func(t *testing.T) {
 		p := generateTestPlanet(t, withPlanetShip)
 
