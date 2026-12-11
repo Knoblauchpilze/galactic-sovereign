@@ -163,7 +163,7 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 		assert.Equal(t, fleet, actual)
 	})
 
-	t.Run("deduct requested ships from planet", func(t *testing.T) {
+	t.Run("create requested fleet", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)
 
 		planet := generateTestPlanetWithShip()
@@ -183,6 +183,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{Ship: planet.Ships[0].Ship, Count: 3},
 				{Ship: planet.Ships[1].Ship, Count: 4},
 			},
+			Cargo: []models.FleetResource{
+				{Resource: planet.Resources[0].Resource, Amount: 51},
+				{Resource: planet.Resources[1].Resource, Amount: 108},
+			},
 		}
 
 		universe := models.Universe{
@@ -191,6 +195,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				Galaxies:     2,
 				SolarSystems: 10,
 				Orbits:       14,
+			},
+			Resources: []models.Resource{
+				{Id: planet.Resources[0].Resource},
+				{Id: planet.Resources[1].Resource},
 			},
 			Ships: []models.Ship{
 				{
@@ -234,6 +242,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{Ship: req.Ships[0].Ship, Count: req.Ships[0].Count},
 				{Ship: req.Ships[1].Ship, Count: req.Ships[1].Count},
 			},
+			Cargo: []models.FleetResource{
+				{Resource: req.Cargo[0].Resource, Amount: req.Cargo[0].Amount},
+				{Resource: req.Cargo[1].Resource, Amount: req.Cargo[1].Amount},
+			},
 			Schedule: models.FleetFlightSchedule{
 				ArrivalAt: t2.Add(flightTime),
 				ReturnAt:  t2.Add(2 * flightTime),
@@ -246,7 +258,141 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 		assert.Equal(t, expected, actual)
 	})
 
-	// TODO: Deduct cargo from planet
+	t.Run("deduct requested ships from planet", func(t *testing.T) {
+		suite := setupCreateFleetTestSuite(t)
+
+		planet := generateTestPlanetWithShip()
+		planet.Coordinate = models.Coordinate{Galaxy: 1, SolarSystem: 2, Position: 3}
+		planet.Ships = []models.PlanetShip{
+			{Ship: uuid.New(), Count: 7},
+			{Ship: uuid.New(), Count: 6},
+		}
+		req := models.FleetOrder{
+			Mission: models.MissionColonize,
+			Destination: models.Coordinate{
+				Galaxy:      1,
+				SolarSystem: 3,
+				Position:    4,
+			},
+			Ships: []models.FleetShip{
+				{Ship: planet.Ships[0].Ship, Count: 3},
+				{Ship: planet.Ships[1].Ship, Count: 4},
+			},
+		}
+
+		universe := models.Universe{
+			Id: uuid.New(),
+			Topology: models.UniverseTopology{
+				Galaxies:     2,
+				SolarSystems: 10,
+				Orbits:       14,
+			},
+			Resources: []models.Resource{
+				{Id: planet.Resources[0].Resource},
+				{Id: planet.Resources[1].Resource},
+			},
+			Ships: []models.Ship{
+				{
+					Id:        planet.Ships[0].Ship,
+					BaseSpeed: 3600,
+				},
+				{
+					Id:        planet.Ships[1].Ship,
+					BaseSpeed: 7000,
+				},
+			},
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlanetId(gomock.Any(), planet.Id).
+			Times(1).
+			Return(universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		suite.mockExecutor.EXPECT().
+			Execute(gomock.Any(), planet.Id, t2, gomock.Any()).
+			Times(1).
+			DoAndReturn(generatePlanetSimulatorRecorderMock(&planet))
+
+		actual, err := suite.usecase.Create(t.Context(), planet.Id, req)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, req.Ships[0].Ship, actual.Ships[0].Ship)
+		assert.Equal(t, req.Ships[0].Ship, planet.Ships[0].Ship)
+		assert.Equal(t, 4, planet.Ships[0].Count)
+		assert.Equal(t, req.Ships[1].Ship, actual.Ships[1].Ship)
+		assert.Equal(t, req.Ships[1].Ship, planet.Ships[1].Ship)
+		assert.Equal(t, 2, planet.Ships[1].Count)
+	})
+
+	t.Run("deduct requested cargo from planet", func(t *testing.T) {
+		suite := setupCreateFleetTestSuite(t)
+
+		planet := generateTestPlanetWithShip()
+		planet.Coordinate = models.Coordinate{Galaxy: 1, SolarSystem: 2, Position: 3}
+		planet.Ships = []models.PlanetShip{
+			{Ship: uuid.New(), Count: 7},
+			{Ship: uuid.New(), Count: 6},
+		}
+		req := models.FleetOrder{
+			Mission: models.MissionColonize,
+			Destination: models.Coordinate{
+				Galaxy:      1,
+				SolarSystem: 3,
+				Position:    4,
+			},
+			Ships: []models.FleetShip{
+				{Ship: planet.Ships[0].Ship, Count: 3},
+				{Ship: planet.Ships[1].Ship, Count: 4},
+			},
+			Cargo: []models.FleetResource{
+				{Resource: planet.Resources[0].Resource, Amount: 51},
+				{Resource: planet.Resources[1].Resource, Amount: 108},
+			},
+		}
+
+		universe := models.Universe{
+			Id: uuid.New(),
+			Topology: models.UniverseTopology{
+				Galaxies:     2,
+				SolarSystems: 10,
+				Orbits:       14,
+			},
+			Resources: []models.Resource{
+				{Id: planet.Resources[0].Resource},
+				{Id: planet.Resources[1].Resource},
+			},
+			Ships: []models.Ship{
+				{
+					Id:        planet.Ships[0].Ship,
+					BaseSpeed: 3600,
+				},
+				{
+					Id:        planet.Ships[1].Ship,
+					BaseSpeed: 7000,
+				},
+			},
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlanetId(gomock.Any(), planet.Id).
+			Times(1).
+			Return(universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		suite.mockExecutor.EXPECT().
+			Execute(gomock.Any(), planet.Id, t2, gomock.Any()).
+			Times(1).
+			DoAndReturn(generatePlanetSimulatorRecorderMock(&planet))
+
+		actual, err := suite.usecase.Create(t.Context(), planet.Id, req)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, req.Cargo[0].Resource, actual.Cargo[0].Resource)
+		assert.Equal(t, req.Cargo[0].Resource, planet.Resources[0].Resource)
+		assert.Equal(t, 99948, planet.Resources[0].Amount)
+		assert.Equal(t, req.Cargo[1].Resource, actual.Cargo[1].Resource)
+		assert.Equal(t, req.Cargo[1].Resource, planet.Resources[1].Resource)
+		assert.Equal(t, 99891, planet.Resources[1].Amount)
+	})
 
 	t.Run("returns error when destination coordinates are out of bounds", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)
@@ -289,7 +435,17 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 	t.Run("returns error when cargo is too big for ships", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)
 
-		planet := models.Planet{Id: uuid.New()}
+		planet := models.Planet{
+			Id: uuid.New(),
+			Resources: []models.PlanetResource{
+				{Resource: uuid.New(), Amount: 1000},
+				{Resource: uuid.New(), Amount: 2000},
+			},
+			Ships: []models.PlanetShip{
+				{Ship: uuid.New(), Count: 10},
+				{Ship: uuid.New(), Count: 5},
+			},
+		}
 
 		req := models.FleetOrder{
 			Destination: models.Coordinate{
@@ -298,14 +454,12 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				Position:    5,
 			},
 			Ships: []models.FleetShip{
-				{Ship: uuid.New(), Count: 1},
-				{Ship: uuid.New(), Count: 2},
+				{Ship: planet.Ships[0].Ship, Count: 1},
+				{Ship: planet.Ships[1].Ship, Count: 2},
 			},
 			Cargo: []models.FleetResource{
-				{
-					Resource: uuid.New(),
-					Amount:   14,
-				},
+				{Resource: planet.Resources[0].Resource, Amount: 12},
+				{Resource: planet.Resources[1].Resource, Amount: 2},
 			},
 		}
 
@@ -316,15 +470,13 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				SolarSystems: 1,
 				Orbits:       10,
 			},
+			Resources: []models.Resource{
+				{Id: planet.Resources[0].Resource},
+				{Id: planet.Resources[1].Resource},
+			},
 			Ships: []models.Ship{
-				{
-					Id:    req.Ships[0].Ship,
-					Cargo: 11,
-				},
-				{
-					Id:    req.Ships[1].Ship,
-					Cargo: 1,
-				},
+				{Id: req.Ships[0].Ship, Cargo: 11},
+				{Id: req.Ships[1].Ship, Cargo: 1},
 			},
 		}
 
@@ -338,7 +490,65 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 		assert.ErrorIs(t, err, domainerrors.ErrInvalidFleetCargo, "Actual err: %v", err)
 	})
 
-	// TODO: Returns error when cargo is too big for planet
+	t.Run("returns error when cargo is too big for planet", func(t *testing.T) {
+		suite := setupCreateFleetTestSuite(t)
+
+		planet := models.Planet{
+			Id: uuid.New(),
+			Resources: []models.PlanetResource{
+				{Resource: uuid.New(), Amount: 36},
+				{Resource: uuid.New(), Amount: 74},
+			},
+		}
+
+		req := models.FleetOrder{
+			Destination: models.Coordinate{
+				Galaxy:      0,
+				SolarSystem: 0,
+				Position:    5,
+			},
+			Ships: []models.FleetShip{
+				{Ship: uuid.New(), Count: 1},
+				{Ship: uuid.New(), Count: 2},
+			},
+			Cargo: []models.FleetResource{
+				{Resource: planet.Resources[0].Resource, Amount: 35},
+				{Resource: planet.Resources[1].Resource, Amount: 75},
+			},
+		}
+
+		universe := models.Universe{
+			Id: uuid.New(),
+			Topology: models.UniverseTopology{
+				Galaxies:     1,
+				SolarSystems: 1,
+				Orbits:       10,
+			},
+			Resources: []models.Resource{
+				{Id: planet.Resources[0].Resource},
+				{Id: planet.Resources[1].Resource},
+			},
+			Ships: []models.Ship{
+				{
+					Id:    req.Ships[0].Ship,
+					Cargo: 1000,
+				},
+				{
+					Id:    req.Ships[1].Ship,
+					Cargo: 2000,
+				},
+			},
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlanetId(gomock.Any(), planet.Id).
+			Times(1).
+			Return(universe, nil)
+
+		_, err := suite.usecase.Create(t.Context(), planet.Id, req)
+
+		assert.ErrorIs(t, err, domainerrors.ErrNotEnoughResources, "Actual err: %v", err)
+	})
 
 	t.Run("returns error when fleet ship does not exist", func(t *testing.T) {
 		suite := setupCreateFleetTestSuite(t)
