@@ -1231,6 +1231,43 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		assert.Equal(t, 3, p.Version)
 	})
 
+	t.Run("returns error when planet does not have enough resources", func(t *testing.T) {
+		p := generateTestPlanet(t, withPlanetShip)
+		p.Resources = []PlanetResource{
+			{Resource: metalResourceId, Amount: 14},
+			{Resource: uuid.New(), Amount: 65},
+			{Resource: crystalResourceId, Amount: 874},
+		}
+
+		order := FleetOrder{
+			Mission: MissionColonize,
+			Destination: Coordinate{
+				Galaxy:      p.Coordinate.Galaxy,
+				SolarSystem: p.Coordinate.SolarSystem,
+				Position:    p.Coordinate.Position + 1,
+			},
+			Ships: []FleetShip{
+				{Ship: p.Ships[0].Ship, Count: p.Ships[0].Count},
+			},
+			Cargo: []FleetResource{
+				{Resource: metalResourceId, Amount: 14},
+				{Resource: p.Resources[1].Resource, Amount: 65},
+				{Resource: crystalResourceId, Amount: 875},
+			},
+		}
+		flight := FleetFlight{
+			StartTime:   p.UpdatedAt,
+			Source:      p.Coordinate,
+			Destination: order.Destination,
+			Speed:       1000,
+		}
+
+		_, err := p.CreateFleet(order, flight)
+
+		assert.ErrorIs(t, err, domainerrors.ErrNotEnoughResources, "Actual err: %v", err)
+		assert.Equal(t, 3, p.Version)
+	})
+
 	t.Run("deducts fleet ships from the available planet ships", func(t *testing.T) {
 		p := generateTestPlanet(t)
 		p.Ships = []PlanetShip{
@@ -1285,7 +1322,49 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		assert.Equal(t, expectedShips, p.Ships)
 	})
 
-	// TODO: Add tests for not enough resources for cargo and not enough cargo in ships
+	t.Run("deducts fleet cargo from the available planet resources", func(t *testing.T) {
+		p := generateTestPlanet(t)
+		p.Ships = []PlanetShip{
+			{Ship: lightFighterId, Count: 4},
+			{Ship: smallCargoId, Count: 5},
+		}
+		p.Resources = []PlanetResource{
+			{Resource: metalResourceId, Amount: 87},
+			{Resource: crystalResourceId, Amount: 145},
+		}
+
+		order := FleetOrder{
+			Mission: MissionColonize,
+			Destination: Coordinate{
+				Galaxy:      p.Coordinate.Galaxy,
+				SolarSystem: p.Coordinate.SolarSystem,
+				Position:    p.Coordinate.Position + 1,
+			},
+			Ships: []FleetShip{
+				{Ship: smallCargoId, Count: 5},
+				{Ship: lightFighterId, Count: 1},
+			},
+			Cargo: []FleetResource{
+				{Resource: metalResourceId, Amount: 87},
+				{Resource: crystalResourceId, Amount: 48},
+			},
+		}
+		flight := FleetFlight{
+			StartTime:   p.UpdatedAt,
+			Source:      p.Coordinate,
+			Destination: order.Destination,
+			Speed:       1000,
+		}
+
+		_, err := p.CreateFleet(order, flight)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedResources := []PlanetResource{
+			{Resource: metalResourceId, Amount: 0},
+			{Resource: crystalResourceId, Amount: 97},
+		}
+		assert.Equal(t, expectedResources, p.Resources)
+	})
 
 	t.Run("returns fleet with expected arrival and return times", func(t *testing.T) {
 		p := generateTestPlanet(t, withPlanetShip)
