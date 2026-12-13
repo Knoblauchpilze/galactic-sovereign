@@ -1,5 +1,7 @@
 package models
 
+import "github.com/google/uuid"
+
 type FleetOrder struct {
 	Mission     FleetMission
 	Destination Coordinate
@@ -8,9 +10,15 @@ type FleetOrder struct {
 }
 
 func (o FleetOrder) ValidateCargo(ships []Ship) bool {
+	temp := make(map[uuid.UUID]int)
+	for _, s := range ships {
+		temp[s.Id] = s.Cargo
+	}
+
 	var totalAllowedCargo int
-	for _, ship := range ships {
-		totalAllowedCargo += ship.Cargo
+	for _, ship := range o.Ships {
+		cargo := temp[ship.Ship]
+		totalAllowedCargo += ship.Count * cargo
 	}
 
 	var totalRequestedCargo int
