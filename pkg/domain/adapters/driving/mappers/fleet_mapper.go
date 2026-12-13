@@ -27,6 +27,7 @@ func ToFleetOrder(
 			Position:    *dto.Destination.Position,
 		},
 		Ships: toFleetShips(dto.Ships),
+		Cargo: toFleetResources(dto.Cargo),
 	}
 
 	return req, nil
@@ -59,6 +60,28 @@ func toFleetShips(
 
 	for _, s := range ships {
 		dto := toFleetShip(s)
+		out = append(out, dto)
+	}
+
+	return out
+}
+
+func toFleetResource(
+	resource dtos.FleetResourceDtoRequest,
+) models.FleetResource {
+	return models.FleetResource{
+		Resource: resource.Resource,
+		Amount:   resource.Amount,
+	}
+}
+
+func toFleetResources(
+	resources []dtos.FleetResourceDtoRequest,
+) []models.FleetResource {
+	out := make([]models.FleetResource, 0, len(resources))
+
+	for _, s := range resources {
+		dto := toFleetResource(s)
 		out = append(out, dto)
 	}
 

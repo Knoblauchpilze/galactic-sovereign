@@ -111,6 +111,7 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 					Count: dto.Ships[1].Count,
 				},
 			},
+			Cargo: []models.FleetResource{},
 		}
 
 		fleet := models.Fleet{
@@ -202,6 +203,7 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 			Ships: []models.FleetShip{
 				{Ship: dto.Ships[0].Ship, Count: dto.Ships[0].Count},
 			},
+			Cargo: []models.FleetResource{},
 		}
 
 		fleet := models.Fleet{
@@ -288,6 +290,7 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 			Ships: []models.FleetShip{
 				{Ship: dto.Ships[0].Ship, Count: dto.Ships[0].Count},
 			},
+			Cargo: []models.FleetResource{},
 		}
 
 		destination := uuid.New()

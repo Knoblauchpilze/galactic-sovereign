@@ -327,6 +327,13 @@ const docTemplate = `{
             },
             "dtos.FleetDtoRequest": {
                 "properties": {
+                    "cargo": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.FleetResourceDtoRequest"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "destination": {
                         "$ref": "#/components/schemas/dtos.FleetDestinationDtoRequest"
                     },
@@ -407,6 +414,23 @@ const docTemplate = `{
                     "MissionColonize",
                     "MissionTransport"
                 ]
+            },
+            "dtos.FleetResourceDtoRequest": {
+                "properties": {
+                    "amount": {
+                        "minimum": 1,
+                        "type": "integer"
+                    },
+                    "resource": {
+                        "format": "uuid",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "resource"
+                ],
+                "type": "object"
             },
             "dtos.FleetScheduleDtoResponse": {
                 "properties": {

@@ -11,6 +11,7 @@ type FleetDtoRequest struct {
 	Mission     FleetMissionDto            `json:"mission" binding:"required"`
 	Destination FleetDestinationDtoRequest `json:"destination" binding:"required"`
 	Ships       []FleetShipDtoRequest      `json:"ships" binding:"required,min=1,dive"`
+	Cargo       []FleetResourceDtoRequest  `json:"cargo" binding:"dive"`
 }
 
 type FleetDestinationDtoRequest struct {
@@ -22,6 +23,11 @@ type FleetDestinationDtoRequest struct {
 type FleetShipDtoRequest struct {
 	Ship  uuid.UUID `json:"ship" format:"uuid" binding:"required"`
 	Count int       `json:"count" binding:"required,min=1" minimum:"1"`
+}
+
+type FleetResourceDtoRequest struct {
+	Resource uuid.UUID `json:"resource" format:"uuid" binding:"required"`
+	Amount   int       `json:"amount" binding:"required,min=1" minimum:"1"`
 }
 
 type FleetDtoResponse struct {
