@@ -86,6 +86,11 @@ func createFleet(c *gin.Context, usecase drivingports.ForCreatingFleet) {
 			return
 		}
 
+		if err == domainerrors.ErrInvalidFleetCargo {
+			c.AbortWithStatusJSON(http.StatusBadRequest, "invalid fleet cargo")
+			return
+		}
+
 		if err == domainerrors.ErrCoordinatesOutOfBound {
 			c.AbortWithStatusJSON(http.StatusBadRequest, "invalid fleet coordinates")
 			return

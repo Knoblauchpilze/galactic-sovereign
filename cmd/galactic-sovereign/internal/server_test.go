@@ -358,7 +358,6 @@ func TestIT_Server(t *testing.T) {
 }
 
 func TestIT_Server_Fleets(t *testing.T) {
-
 	t.Run("create a fleet with a planet as destination", func(t *testing.T) {
 		conn := newTestConnection(t)
 		conf := newTestServerConfig()
@@ -584,6 +583,94 @@ func TestIT_Server_Fleets(t *testing.T) {
 		// Failure to delete the player owning the destination of the fleet
 		assertDeleteStatus(t, urlFor(baseUrl, "players", player2.Id.String()), http.StatusConflict)
 	})
+
+	t.Run("create a fleet with cargo and delivers it upon arrival", func(t *testing.T) {
+		conn := newTestConnection(t)
+		conf := newTestServerConfig()
+
+		s := CreateGameServer(conf, conn, slog.Default())
+		baseUrl := asyncStartServer(t, s)
+
+		// Create a player
+		playerReq := dtos.PlayerDtoRequest{
+			ApiUser:  uuid.New(),
+			Universe: oberonUniverseId,
+			Name:     "test-player-1",
+		}
+		player1 := doPost[dtos.PlayerDtoResponse](
+			t, urlFor(baseUrl, "players"), playerReq,
+		)
+
+		// Create a second player
+		playerReq = dtos.PlayerDtoRequest{
+			ApiUser:  uuid.New(),
+			Universe: oberonUniverseId,
+			Name:     "test-player-2",
+		}
+		player2 := doPost[dtos.PlayerDtoResponse](
+			t, urlFor(baseUrl, "players"), playerReq,
+		)
+
+		// Prepare to make sure there's an expected amount of resources/ships
+		// on the planets
+		bumpPlanetShip(t, conn, player1.Homeworld, lightFighterId, 5)
+		addPlanetResources(t, conn, player2.Homeworld, metalResourceId, 0)
+		addPlanetResources(t, conn, player2.Homeworld, crystalResourceId, 0)
+
+		// Create a fleet
+		fleetReq := dtos.FleetDtoRequest{
+			Mission: dtos.MissionTransport,
+			Destination: dtos.FleetDestinationDtoRequest{
+				Galaxy:      &player2.Planets[0].Coordinate.Galaxy,
+				SolarSystem: &player2.Planets[0].Coordinate.SolarSystem,
+				Position:    &player2.Planets[0].Coordinate.Position,
+			},
+			Ships: []dtos.FleetShipDtoRequest{
+				{Ship: lightFighterId, Count: 3},
+			},
+			Resources: []dtos.FleetResourceDtoRequest{
+				{Resource: metalResourceId, Amount: 151},
+			},
+		}
+
+		// Fail to create a fleet when the ships cannot hold all the cargo
+		assertPostStatus(
+			t,
+			urlFor(baseUrl, "planets", player1.Homeworld.String(), "fleets"),
+			fleetReq,
+			http.StatusBadRequest,
+		)
+
+		fleetReq.Resources = []dtos.FleetResourceDtoRequest{
+			{Resource: metalResourceId, Amount: 150},
+		}
+		fleet := doPost[dtos.FleetDtoResponse](
+			t, urlFor(baseUrl, "planets", player1.Homeworld.String(), "fleets"), fleetReq,
+		)
+		expectedShips := []dtos.FleetShipDtoResponse{
+			{Ship: lightFighterId, Count: 3},
+		}
+		expectedFleetResources := []dtos.FleetResourceDtoResponse{
+			{Resource: metalResourceId, Amount: 150.0},
+		}
+		assert.Equal(t, expectedShips, fleet.Ships)
+		assert.Equal(t, expectedFleetResources, fleet.Resources)
+
+		// Fetch the planet to verify resources
+		homeworld := doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player1.Homeworld.String()),
+		)
+		// The planet starts with 500 resources. 150 get deducted and there should
+		// be a small production due to the time the test takes to run.
+		actual := findResource(t, homeworld, metalResourceId)
+		assert.InDeltaf(t, 350, actual.Amount, 0.5, "Expected metal to be around 350")
+
+		// TODO: Add logic to update the fleet event and see that resources
+		// are left at the destination planet
+
+		// TODO: Add logic to update the fleet event and see that resources
+		// are not added again when the fleet returns
+	})
 }
 
 func findShip(t *testing.T, universe dtos.UniverseDtoResponse, shipName string) dtos.ShipDtoResponse {
@@ -595,6 +682,17 @@ func findShip(t *testing.T, universe dtos.UniverseDtoResponse, shipName string) 
 	require.GreaterOrEqual(t, id, 0, "Failed to find %s ship", shipName)
 
 	return universe.Ships[id]
+}
+
+func findResource(t *testing.T, planet dtos.PlanetDtoResponse, resource uuid.UUID) dtos.PlanetResourceDtoResponse {
+	t.Helper()
+
+	id := slices.IndexFunc(planet.Resources, func(r dtos.PlanetResourceDtoResponse) bool {
+		return r.Resource == resource
+	})
+	require.GreaterOrEqual(t, id, 0, "Failed to find %s resource", resource)
+
+	return planet.Resources[id]
 }
 
 func assertGetStatus(t *testing.T, url string, expectedStatus int) {
