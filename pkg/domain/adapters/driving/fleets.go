@@ -71,6 +71,11 @@ func createFleet(c *gin.Context, usecase drivingports.ForCreatingFleet) {
 			return
 		}
 
+		if err == domainerrors.ErrNotEnoughResources {
+			c.AbortWithStatusJSON(http.StatusConflict, "not enough resources")
+			return
+		}
+
 		if err == domainerrors.ErrFleetDestinationInvalid {
 			c.AbortWithStatusJSON(http.StatusConflict, "invalid fleet destination")
 			return

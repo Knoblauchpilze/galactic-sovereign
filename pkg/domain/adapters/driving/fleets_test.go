@@ -93,6 +93,10 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 
 	t.Run("forwards creation to use case", func(t *testing.T) {
 		dto := generateSampleFleetDtoRequest()
+		dto.Resources = []dtos.FleetResourceDtoRequest{
+			{Resource: uuid.New(), Amount: 4567},
+			{Resource: uuid.New(), Amount: 9871},
+		}
 
 		expectedRequest := models.FleetOrder{
 			Mission: models.MissionColonize,
@@ -102,16 +106,13 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 				Position:    *dto.Destination.Position,
 			},
 			Ships: []models.FleetShip{
-				{
-					Ship:  dto.Ships[0].Ship,
-					Count: dto.Ships[0].Count,
-				},
-				{
-					Ship:  dto.Ships[1].Ship,
-					Count: dto.Ships[1].Count,
-				},
+				{Ship: dto.Ships[0].Ship, Count: dto.Ships[0].Count},
+				{Ship: dto.Ships[1].Ship, Count: dto.Ships[1].Count},
 			},
-			Cargo: []models.FleetResource{},
+			Cargo: []models.FleetResource{
+				{Resource: dto.Resources[0].Resource, Amount: float64(dto.Resources[0].Amount)},
+				{Resource: dto.Resources[1].Resource, Amount: float64(dto.Resources[1].Amount)},
+			},
 		}
 
 		fleet := models.Fleet{
@@ -122,14 +123,12 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 				Coordinate: expectedRequest.Destination,
 			},
 			Ships: []models.FleetShip{
-				{
-					Ship:  dto.Ships[0].Ship,
-					Count: dto.Ships[0].Count,
-				},
-				{
-					Ship:  dto.Ships[1].Ship,
-					Count: dto.Ships[1].Count,
-				},
+				{Ship: dto.Ships[0].Ship, Count: dto.Ships[0].Count},
+				{Ship: dto.Ships[1].Ship, Count: dto.Ships[1].Count},
+			},
+			Resources: []models.FleetResource{
+				{Resource: dto.Resources[0].Resource, Amount: float64(dto.Resources[0].Amount)},
+				{Resource: dto.Resources[1].Resource, Amount: float64(dto.Resources[1].Amount)},
 			},
 			Schedule: models.FleetFlightSchedule{
 				ArrivalAt: someTime,
@@ -165,10 +164,6 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 				Position:    fleet.Destination.Coordinate.Position,
 				Target:      nil,
 			},
-			Ships: []dtos.FleetShipDtoResponse{
-				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
-				{Ship: fleet.Ships[1].Ship, Count: fleet.Ships[1].Count},
-			},
 			Schedule: dtos.FleetScheduleDtoResponse{
 				ArrivalAt: fleet.Schedule.ArrivalAt,
 				ReturnAt:  fleet.Schedule.ReturnAt,
@@ -176,6 +171,14 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 			},
 			CreatedAt: fleet.CreatedAt,
 			UpdatedAt: fleet.UpdatedAt,
+			Ships: []dtos.FleetShipDtoResponse{
+				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
+				{Ship: fleet.Ships[1].Ship, Count: fleet.Ships[1].Count},
+			},
+			Resources: []dtos.FleetResourceDtoResponse{
+				{Resource: fleet.Resources[0].Resource, Amount: fleet.Resources[0].Amount},
+				{Resource: fleet.Resources[1].Resource, Amount: fleet.Resources[1].Amount},
+			},
 		}
 		assert.Equal(t, expected, actual)
 	})
@@ -253,9 +256,6 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 				Position:    fleet.Destination.Coordinate.Position,
 				Target:      nil,
 			},
-			Ships: []dtos.FleetShipDtoResponse{
-				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
-			},
 			Schedule: dtos.FleetScheduleDtoResponse{
 				ArrivalAt: fleet.Schedule.ArrivalAt,
 				ReturnAt:  fleet.Schedule.ReturnAt,
@@ -263,6 +263,10 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 			},
 			CreatedAt: fleet.CreatedAt,
 			UpdatedAt: fleet.UpdatedAt,
+			Ships: []dtos.FleetShipDtoResponse{
+				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
+			},
+			Resources: []dtos.FleetResourceDtoResponse{},
 		}
 		assert.Equal(t, expected, actual)
 	})
@@ -342,9 +346,6 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 				Position:    fleet.Destination.Coordinate.Position,
 				Target:      &destination,
 			},
-			Ships: []dtos.FleetShipDtoResponse{
-				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
-			},
 			Schedule: dtos.FleetScheduleDtoResponse{
 				ArrivalAt: fleet.Schedule.ArrivalAt,
 				ReturnAt:  fleet.Schedule.ReturnAt,
@@ -352,6 +353,10 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 			},
 			CreatedAt: fleet.CreatedAt,
 			UpdatedAt: fleet.UpdatedAt,
+			Ships: []dtos.FleetShipDtoResponse{
+				{Ship: fleet.Ships[0].Ship, Count: fleet.Ships[0].Count},
+			},
+			Resources: []dtos.FleetResourceDtoResponse{},
 		}
 		assert.Equal(t, expected, actual)
 	})
@@ -378,6 +383,30 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 		assert.Equal(t, http.StatusConflict, rw.Code)
 		actual := decodeResponseBody[string](t, rw)
 		assert.Equal(t, "not enough ships", actual)
+	})
+
+	t.Run("returns 409 when not enough resources are on the planet", func(t *testing.T) {
+		dto := generateSampleFleetDtoRequest()
+
+		mockUsecase.EXPECT().
+			Create(gomock.Any(), gomock.Any(), gomock.Any()).
+			Times(1).
+			Return(models.Fleet{}, domainerrors.ErrNotEnoughResources)
+
+		handler := generateHandler[drivingports.ForCreatingFleet](
+			createFleet,
+			mockUsecase,
+		)
+		r := createTestGinRouter(t, http.MethodPost, "/planets/:id/fleets", handler)
+
+		req := generateTestRequestWithJsonBody(t, http.MethodPost, dto)
+		addRequestPath(t, req, "/planets/%s/fleets", sampleUuid)
+		rw := httptest.NewRecorder()
+		r.ServeHTTP(rw, req)
+
+		assert.Equal(t, http.StatusConflict, rw.Code)
+		actual := decodeResponseBody[string](t, rw)
+		assert.Equal(t, "not enough resources", actual)
 	})
 
 	t.Run("returns 409 when fleet destination is invalid", func(t *testing.T) {
@@ -526,12 +555,14 @@ func TestUnit_Fleets_ListFleetsForPlayer(t *testing.T) {
 				Source:    fleets[0].Source,
 				CreatedAt: fleets[0].CreatedAt,
 				Ships:     []dtos.FleetShipDtoResponse{},
+				Resources: []dtos.FleetResourceDtoResponse{},
 			},
 			{
 				Id:        fleets[1].Id,
 				Source:    fleets[1].Source,
 				CreatedAt: fleets[1].CreatedAt,
 				Ships:     []dtos.FleetShipDtoResponse{},
+				Resources: []dtos.FleetResourceDtoResponse{},
 			},
 		}
 		assert.Equal(t, expected, actual)
@@ -635,14 +666,8 @@ func generateSampleFleetDtoRequest() dtos.FleetDtoRequest {
 			Position:    new(10),
 		},
 		Ships: []dtos.FleetShipDtoRequest{
-			{
-				Ship:  uuid.New(),
-				Count: 2,
-			},
-			{
-				Ship:  uuid.New(),
-				Count: 3,
-			},
+			{Ship: uuid.New(), Count: 2},
+			{Ship: uuid.New(), Count: 3},
 		},
 	}
 }

@@ -244,7 +244,7 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{Ship: req.Ships[0].Ship, Count: req.Ships[0].Count},
 				{Ship: req.Ships[1].Ship, Count: req.Ships[1].Count},
 			},
-			Cargo: []models.FleetResource{
+			Resources: []models.FleetResource{
 				{Resource: req.Cargo[0].Resource, Amount: req.Cargo[0].Amount},
 				{Resource: req.Cargo[1].Resource, Amount: req.Cargo[1].Amount},
 			},
@@ -390,10 +390,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 		actual, err := suite.usecase.Create(t.Context(), planet.Id, req)
 		require.NoError(t, err, "Actual err: %v", err)
 
-		assert.Equal(t, req.Cargo[0].Resource, actual.Cargo[0].Resource)
+		assert.Equal(t, req.Cargo[0].Resource, actual.Resources[0].Resource)
 		assert.Equal(t, req.Cargo[0].Resource, planet.Resources[0].Resource)
 		assert.Equal(t, float64(99948), planet.Resources[0].Amount)
-		assert.Equal(t, req.Cargo[1].Resource, actual.Cargo[1].Resource)
+		assert.Equal(t, req.Cargo[1].Resource, actual.Resources[1].Resource)
 		assert.Equal(t, req.Cargo[1].Resource, planet.Resources[1].Resource)
 		assert.Equal(t, float64(99891), planet.Resources[1].Amount)
 	})

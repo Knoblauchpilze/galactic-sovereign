@@ -27,7 +27,7 @@ func ToFleetOrder(
 			Position:    *dto.Destination.Position,
 		},
 		Ships: toFleetShips(dto.Ships),
-		Cargo: toFleetResources(dto.Cargo),
+		Cargo: toFleetResources(dto.Resources),
 	}
 
 	return req, nil
@@ -71,7 +71,11 @@ func toFleetResource(
 ) models.FleetResource {
 	return models.FleetResource{
 		Resource: resource.Resource,
-		Amount:   resource.Amount,
+		// Purposefully only allow integer amounts for fleets created externally.
+		// This prevents strange logic to have to display non-integer resources
+		// and generally expose the details of resource update to the consumers
+		// of the API.
+		Amount: float64(resource.Amount),
 	}
 }
 
@@ -107,6 +111,7 @@ func ToFleetResponse(fleet models.Fleet) dtos.FleetDtoResponse {
 		CreatedAt: fleet.CreatedAt,
 		UpdatedAt: fleet.UpdatedAt,
 		Ships:     toFleetShipsResponse(fleet.Ships),
+		Resources: toFleetResourcesResponse(fleet.Resources),
 	}
 }
 
@@ -126,6 +131,28 @@ func toFleetShipsResponse(
 
 	for _, s := range ships {
 		dto := toFleetShipResponse(s)
+		out = append(out, dto)
+	}
+
+	return out
+}
+
+func toFleetResourceResponse(
+	resource models.FleetResource,
+) dtos.FleetResourceDtoResponse {
+	return dtos.FleetResourceDtoResponse{
+		Resource: resource.Resource,
+		Amount:   resource.Amount,
+	}
+}
+
+func toFleetResourcesResponse(
+	resources []models.FleetResource,
+) []dtos.FleetResourceDtoResponse {
+	out := make([]dtos.FleetResourceDtoResponse, 0, len(resources))
+
+	for _, r := range resources {
+		dto := toFleetResourceResponse(r)
 		out = append(out, dto)
 	}
 

@@ -490,7 +490,7 @@ func (p *Planet) deductFleetShips(
 }
 
 func (p *Planet) deductFleetCargo(order FleetOrder) {
-	temp := make(map[uuid.UUID]int)
+	temp := make(map[uuid.UUID]float64)
 	for _, cargo := range order.Cargo {
 		temp[cargo.Resource] = cargo.Amount
 	}
@@ -498,7 +498,7 @@ func (p *Planet) deductFleetCargo(order FleetOrder) {
 	for id, resource := range p.Resources {
 		amount, ok := temp[resource.Resource]
 		if ok {
-			p.Resources[id].Amount -= float64(amount)
+			p.Resources[id].Amount -= amount
 		}
 	}
 }

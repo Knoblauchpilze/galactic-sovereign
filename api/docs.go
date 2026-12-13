@@ -327,18 +327,18 @@ const docTemplate = `{
             },
             "dtos.FleetDtoRequest": {
                 "properties": {
-                    "cargo": {
-                        "items": {
-                            "$ref": "#/components/schemas/dtos.FleetResourceDtoRequest"
-                        },
-                        "type": "array",
-                        "uniqueItems": false
-                    },
                     "destination": {
                         "$ref": "#/components/schemas/dtos.FleetDestinationDtoRequest"
                     },
                     "mission": {
                         "$ref": "#/components/schemas/dtos.FleetMissionDto"
+                    },
+                    "resources": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.FleetResourceDtoRequest"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
                     },
                     "ships": {
                         "items": {
@@ -372,6 +372,13 @@ const docTemplate = `{
                     "mission": {
                         "$ref": "#/components/schemas/models.FleetMission"
                     },
+                    "resources": {
+                        "items": {
+                            "$ref": "#/components/schemas/dtos.FleetResourceDtoResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
                     "schedule": {
                         "$ref": "#/components/schemas/dtos.FleetScheduleDtoResponse"
                     },
@@ -397,6 +404,7 @@ const docTemplate = `{
                     "destination",
                     "id",
                     "mission",
+                    "resources",
                     "schedule",
                     "ships",
                     "source",
@@ -420,6 +428,22 @@ const docTemplate = `{
                     "amount": {
                         "minimum": 1,
                         "type": "integer"
+                    },
+                    "resource": {
+                        "format": "uuid",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "amount",
+                    "resource"
+                ],
+                "type": "object"
+            },
+            "dtos.FleetResourceDtoResponse": {
+                "properties": {
+                    "amount": {
+                        "type": "number"
                     },
                     "resource": {
                         "format": "uuid",

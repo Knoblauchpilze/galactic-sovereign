@@ -13,7 +13,7 @@ type Fleet struct {
 	Mission     FleetMission
 	Destination FleetDestination
 	Ships       []FleetShip
-	Cargo       []FleetResource
+	Resources   []FleetResource
 	Schedule    FleetFlightSchedule
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -32,7 +32,7 @@ type FleetShip struct {
 
 type FleetResource struct {
 	Resource uuid.UUID
-	Amount   int
+	Amount   float64
 }
 
 type FleetFlightSchedule struct {
@@ -58,8 +58,8 @@ func NewFleet(origin FleetOrigin, order FleetOrder, flight FleetFlight) (Fleet, 
 			Coordinate: flight.Destination,
 			Target:     flight.Target,
 		},
-		Ships: order.Ships,
-		Cargo: order.Cargo,
+		Ships:     order.Ships,
+		Resources: order.Cargo,
 		Schedule: FleetFlightSchedule{
 			ArrivalAt: flight.ArrivalTime(),
 			ReturnAt:  flight.ReturnTime(),
