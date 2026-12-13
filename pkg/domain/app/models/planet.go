@@ -263,6 +263,10 @@ func (p *Planet) CreateFleet(order FleetOrder, flight FleetFlight) (Fleet, error
 		return Fleet{}, err
 	}
 
+	if err := p.validateEnoughCargoForFleet(order); err != nil {
+		return Fleet{}, err
+	}
+
 	origin := FleetOrigin{
 		Source:     p.Id,
 		Coordinate: p.Coordinate,
@@ -274,6 +278,7 @@ func (p *Planet) CreateFleet(order FleetOrder, flight FleetFlight) (Fleet, error
 	}
 
 	p.deductFleetShips(order)
+	p.deductFleetCargo(order)
 
 	p.Version++
 
@@ -452,6 +457,22 @@ func (p *Planet) validateEnoughShipsForFleet(
 	return nil
 }
 
+func (p *Planet) validateEnoughCargoForFleet(order FleetOrder) error {
+	temp := make(map[uuid.UUID]float64)
+	for _, resource := range p.Resources {
+		temp[resource.Resource] = resource.Amount
+	}
+
+	for _, cargo := range order.Cargo {
+		actual, ok := temp[cargo.Resource]
+		if !ok || actual < float64(cargo.Amount) {
+			return domainerrors.ErrNotEnoughResources
+		}
+	}
+
+	return nil
+}
+
 func (p *Planet) deductFleetShips(
 	order FleetOrder,
 ) {
@@ -464,6 +485,20 @@ func (p *Planet) deductFleetShips(
 		count, ok := temp[ship.Ship]
 		if ok {
 			p.Ships[id].Count -= count
+		}
+	}
+}
+
+func (p *Planet) deductFleetCargo(order FleetOrder) {
+	temp := make(map[uuid.UUID]int)
+	for _, cargo := range order.Cargo {
+		temp[cargo.Resource] = cargo.Amount
+	}
+
+	for id, resource := range p.Resources {
+		amount, ok := temp[resource.Resource]
+		if ok {
+			p.Resources[id].Amount -= float64(amount)
 		}
 	}
 }

@@ -1271,14 +1271,9 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 	t.Run("deducts fleet ships from the available planet ships", func(t *testing.T) {
 		p := generateTestPlanet(t)
 		p.Ships = []PlanetShip{
-			{
-				Ship:  lightFighterId,
-				Count: 4,
-			},
-			{
-				Ship:  smallCargoId,
-				Count: 5,
-			},
+			{Ship: lightFighterId, Count: 4},
+			{Ship: smallCargoId, Count: 5},
+			{Ship: uuid.New(), Count: 13},
 		}
 
 		order := FleetOrder{
@@ -1289,14 +1284,8 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 				Position:    p.Coordinate.Position + 1,
 			},
 			Ships: []FleetShip{
-				{
-					Ship:  smallCargoId,
-					Count: 5,
-				},
-				{
-					Ship:  lightFighterId,
-					Count: 1,
-				},
+				{Ship: smallCargoId, Count: 5},
+				{Ship: lightFighterId, Count: 1},
 			},
 		}
 		flight := FleetFlight{
@@ -1310,14 +1299,9 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		require.NoError(t, err, "Actual err: %v", err)
 
 		expectedShips := []PlanetShip{
-			{
-				Ship:  lightFighterId,
-				Count: 3,
-			},
-			{
-				Ship:  smallCargoId,
-				Count: 0,
-			},
+			{Ship: lightFighterId, Count: 3},
+			{Ship: smallCargoId, Count: 0},
+			{Ship: p.Ships[2].Ship, Count: 13},
 		}
 		assert.Equal(t, expectedShips, p.Ships)
 	})
@@ -1331,6 +1315,7 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		p.Resources = []PlanetResource{
 			{Resource: metalResourceId, Amount: 87},
 			{Resource: crystalResourceId, Amount: 145},
+			{Resource: uuid.New(), Amount: 568},
 		}
 
 		order := FleetOrder{
@@ -1362,6 +1347,7 @@ func TestUnit_Planet_CreateFleet(t *testing.T) {
 		expectedResources := []PlanetResource{
 			{Resource: metalResourceId, Amount: 0},
 			{Resource: crystalResourceId, Amount: 97},
+			{Resource: p.Resources[2].Resource, Amount: 568},
 		}
 		assert.Equal(t, expectedResources, p.Resources)
 	})

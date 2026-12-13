@@ -7,7 +7,16 @@ type FleetOrder struct {
 	Cargo       []FleetResource
 }
 
-func (o FleetOrder) ValidateCargo(_ []Ship) bool {
-	// TODO: Implement this
-	return true
+func (o FleetOrder) ValidateCargo(ships []Ship) bool {
+	var totalAllowedCargo int
+	for _, ship := range ships {
+		totalAllowedCargo += ship.Cargo
+	}
+
+	var totalRequestedCargo int
+	for _, cargo := range o.Cargo {
+		totalRequestedCargo += int(cargo.Amount)
+	}
+
+	return totalRequestedCargo <= totalAllowedCargo
 }

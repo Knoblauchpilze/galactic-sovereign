@@ -204,10 +204,12 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{
 					Id:        planet.Ships[0].Ship,
 					BaseSpeed: 3600,
+					Cargo:     5000,
 				},
 				{
 					Id:        planet.Ships[1].Ship,
 					BaseSpeed: 7000,
+					Cargo:     6000,
 				},
 			},
 		}
@@ -365,10 +367,12 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{
 					Id:        planet.Ships[0].Ship,
 					BaseSpeed: 3600,
+					Cargo:     1500,
 				},
 				{
 					Id:        planet.Ships[1].Ship,
 					BaseSpeed: 7000,
+					Cargo:     2500,
 				},
 			},
 		}
@@ -388,10 +392,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 
 		assert.Equal(t, req.Cargo[0].Resource, actual.Cargo[0].Resource)
 		assert.Equal(t, req.Cargo[0].Resource, planet.Resources[0].Resource)
-		assert.Equal(t, 99948, planet.Resources[0].Amount)
+		assert.Equal(t, float64(99948), planet.Resources[0].Amount)
 		assert.Equal(t, req.Cargo[1].Resource, actual.Cargo[1].Resource)
 		assert.Equal(t, req.Cargo[1].Resource, planet.Resources[1].Resource)
-		assert.Equal(t, 99891, planet.Resources[1].Amount)
+		assert.Equal(t, float64(99891), planet.Resources[1].Amount)
 	})
 
 	t.Run("returns error when destination coordinates are out of bounds", func(t *testing.T) {
@@ -499,6 +503,10 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{Resource: uuid.New(), Amount: 36},
 				{Resource: uuid.New(), Amount: 74},
 			},
+			Ships: []models.PlanetShip{
+				{Ship: uuid.New(), Count: 2},
+				{Ship: uuid.New(), Count: 4},
+			},
 		}
 
 		req := models.FleetOrder{
@@ -508,8 +516,8 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				Position:    5,
 			},
 			Ships: []models.FleetShip{
-				{Ship: uuid.New(), Count: 1},
-				{Ship: uuid.New(), Count: 2},
+				{Ship: planet.Ships[0].Ship, Count: 1},
+				{Ship: planet.Ships[1].Ship, Count: 2},
 			},
 			Cargo: []models.FleetResource{
 				{Resource: planet.Resources[0].Resource, Amount: 35},
@@ -529,14 +537,8 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 				{Id: planet.Resources[1].Resource},
 			},
 			Ships: []models.Ship{
-				{
-					Id:    req.Ships[0].Ship,
-					Cargo: 1000,
-				},
-				{
-					Id:    req.Ships[1].Ship,
-					Cargo: 2000,
-				},
+				{Id: req.Ships[0].Ship, Cargo: 1000},
+				{Id: req.Ships[1].Ship, Cargo: 2000},
 			},
 		}
 
@@ -544,6 +546,11 @@ func TestUnit_CreateFleet_Create(t *testing.T) {
 			GetByPlanetId(gomock.Any(), planet.Id).
 			Times(1).
 			Return(universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		suite.mockExecutor.EXPECT().
+			Execute(gomock.Any(), planet.Id, t2, gomock.Any()).
+			Times(1).
+			DoAndReturn(generatePlanetSimulatorRecorderMock(&planet))
 
 		_, err := suite.usecase.Create(t.Context(), planet.Id, req)
 

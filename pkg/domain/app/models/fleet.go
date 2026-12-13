@@ -32,7 +32,7 @@ type FleetShip struct {
 
 type FleetResource struct {
 	Resource uuid.UUID
-	Amount   float64
+	Amount   int
 }
 
 type FleetFlightSchedule struct {
