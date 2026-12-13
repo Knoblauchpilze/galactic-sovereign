@@ -377,7 +377,7 @@ func TestUnit_Fleets_CreateFleet(t *testing.T) {
 		assert.Equal(t, "not enough ships", actual)
 	})
 
-	t.Run("returns 409 when not enough ships are on the planet", func(t *testing.T) {
+	t.Run("returns 409 when fleet destination is invalid", func(t *testing.T) {
 		dto := generateSampleFleetDtoRequest()
 
 		mockUsecase.EXPECT().
