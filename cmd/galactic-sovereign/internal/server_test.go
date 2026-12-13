@@ -657,16 +657,32 @@ func TestIT_Server_Fleets(t *testing.T) {
 		assert.Equal(t, expectedFleetResources, fleet.Resources)
 
 		// Fetch the planet to verify resources
-		homeworld := doGet[dtos.PlanetDtoResponse](
-			t, urlFor(baseUrl, "planets", player1.Homeworld.String()),
-		)
 		// The planet starts with 500 resources. 150 get deducted and there should
 		// be a small production due to the time the test takes to run.
-		actual := findResource(t, homeworld, metalResourceId)
-		assert.InDeltaf(t, 350, actual.Amount, 0.5, "Expected metal to be around 350")
+		homeworld1 := doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player1.Homeworld.String()),
+		)
+		actual := findResource(t, homeworld1, metalResourceId)
+		assert.InDeltaf(
+			t, 350, actual.Amount, 0.5,
+			"Metal stock is not consistent with starting value and fleet cargo",
+		)
 
-		// TODO: Add logic to update the fleet event and see that resources
-		// are left at the destination planet
+		// Update the fleet time to make it processable
+		makeArrivalAtTime(t, conn, fleet.Id, time.Now())
+
+		// Fetching the planet should trigger the fleet event which will deposit
+		// resources. Considering that planets start with 500 metal and that the
+		// fleet carries 150, around 650 is expected, plus a bit of variability
+		// due to test processing time.
+		homeworld2 := doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player2.Homeworld.String()),
+		)
+		actual = findResource(t, homeworld2, metalResourceId)
+		assert.InDeltaf(
+			t, 650, actual.Amount, 0.5,
+			"Metal stock is not consistent with starting value and fleet cargo",
+		)
 
 		// TODO: Add logic to update the fleet event and see that resources
 		// are not added again when the fleet returns
