@@ -107,6 +107,10 @@ func (f *Fleet) ApplyArrival(target *Planet) error {
 		return domainerrors.ErrPlanetNotUpToDate
 	}
 
+	if target != nil {
+		f.depositResources(target)
+	}
+
 	f.Schedule.Status = StatusReturning
 	f.Version++
 
@@ -151,6 +155,22 @@ func (f *Fleet) NextEvent() (FleetEvent, error) {
 func (f *Fleet) Completed() bool {
 	return f.UpdatedAt.Compare(f.Schedule.ReturnAt) >= 0 &&
 		f.Schedule.Status == StatusReturning
+}
+
+func (f *Fleet) depositResources(target *Planet) {
+	temp := make(map[uuid.UUID]float64)
+	for _, resource := range f.Resources {
+		temp[resource.Resource] = resource.Amount
+	}
+
+	for id, r := range target.Resources {
+		maybeCargo, ok := temp[r.Resource]
+		if ok {
+			target.Resources[id].Amount += maybeCargo
+		}
+	}
+
+	f.Resources = []FleetResource{}
 }
 
 func validateMission(order FleetOrder, flight FleetFlight) error {

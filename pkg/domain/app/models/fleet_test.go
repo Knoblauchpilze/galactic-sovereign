@@ -186,7 +186,6 @@ func TestUnit_Fleet_New(t *testing.T) {
 }
 
 func TestUnit_Fleet_UpdateToTime(t *testing.T) {
-
 	t.Run("does not change resource when update time is before already computed time", func(t *testing.T) {
 		f := Fleet{
 			Id:        uuid.New(),
@@ -296,7 +295,6 @@ func TestUnit_Fleet_UpdateToTime(t *testing.T) {
 }
 
 func TestUnit_Fleet_ApplyArrival(t *testing.T) {
-
 	t.Run("returns error when destination does not match target for undirected fleet", func(t *testing.T) {
 		f := Fleet{
 			Id: uuid.New(),
@@ -456,6 +454,125 @@ func TestUnit_Fleet_ApplyArrival(t *testing.T) {
 		require.NoError(t, err, "Actual err: %v", err)
 
 		assert.Equal(t, StatusReturning, f.Schedule.Status)
+	})
+
+	t.Run("deposits resources to planet when arriving at destination", func(t *testing.T) {
+		f := Fleet{
+			Id: uuid.New(),
+			Destination: FleetDestination{
+				Coordinate: Coordinate{},
+				Target:     new(uuid.New()),
+			},
+			Resources: []FleetResource{
+				{Resource: metalResourceId, Amount: 36},
+				{Resource: crystalResourceId, Amount: 87},
+			},
+			Schedule: FleetFlightSchedule{
+				ArrivalAt: t2,
+				ReturnAt:  t4,
+				Status:    StatusOutbound,
+			},
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+		}
+
+		p := Planet{
+			Id:        *f.Destination.Target,
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+			Resources: []PlanetResource{
+				{Resource: metalResourceId, Amount: 21},
+				{Resource: crystalResourceId, Amount: 65},
+			},
+		}
+
+		err := f.ApplyArrival(&p)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedResources := []PlanetResource{
+			{Resource: metalResourceId, Amount: 57},
+			{Resource: crystalResourceId, Amount: 152},
+		}
+		assert.Equal(t, expectedResources, p.Resources)
+	})
+
+	t.Run("does not deposit unknown resource to planet when arriving at destination", func(t *testing.T) {
+		f := Fleet{
+			Id: uuid.New(),
+			Destination: FleetDestination{
+				Coordinate: Coordinate{},
+				Target:     new(uuid.New()),
+			},
+			Resources: []FleetResource{
+				{Resource: uuid.New(), Amount: 36},
+			},
+			Schedule: FleetFlightSchedule{
+				ArrivalAt: t2,
+				ReturnAt:  t4,
+				Status:    StatusOutbound,
+			},
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+		}
+
+		p := Planet{
+			Id:        *f.Destination.Target,
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+			Resources: []PlanetResource{
+				{Resource: metalResourceId, Amount: 21},
+			},
+		}
+
+		err := f.ApplyArrival(&p)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedResources := []PlanetResource{
+			{Resource: metalResourceId, Amount: 21},
+		}
+		assert.Equal(t, expectedResources, p.Resources)
+	})
+
+	t.Run("clears resources from fleet when arriving to destination", func(t *testing.T) {
+		f := Fleet{
+			Id: uuid.New(),
+			Destination: FleetDestination{
+				Coordinate: Coordinate{},
+				Target:     new(uuid.New()),
+			},
+			Resources: []FleetResource{
+				{Resource: metalResourceId, Amount: 36},
+				{Resource: crystalResourceId, Amount: 87},
+			},
+			Schedule: FleetFlightSchedule{
+				ArrivalAt: t2,
+				ReturnAt:  t4,
+				Status:    StatusOutbound,
+			},
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+		}
+
+		p := Planet{
+			Id:        *f.Destination.Target,
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+			Resources: []PlanetResource{
+				{Resource: metalResourceId, Amount: 21},
+				{Resource: crystalResourceId, Amount: 65},
+			},
+		}
+
+		err := f.ApplyArrival(&p)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, []FleetResource{}, f.Resources)
 	})
 
 	t.Run("bumps version and updated at field", func(t *testing.T) {
