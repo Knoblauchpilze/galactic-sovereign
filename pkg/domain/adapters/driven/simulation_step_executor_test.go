@@ -247,6 +247,52 @@ func TestIT_SimulationStepExecutor_Execute_LoadFleetBehavior(t *testing.T) {
 		assert.Equal(t, expectedResult, actual)
 	})
 
+	t.Run("loads fleet event with resources", func(t *testing.T) {
+		adapter, conn := newTestSimulationStepExecutor(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetResource)
+
+		var captured models.SimulationStep
+		simulate := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+			captured = step
+
+			fleet := new(step.NextFleetEvent.Fleet)
+			fleet.Version++
+
+			result := models.SimulationStepResult{
+				Resolution: models.FleetEventResolved,
+				Planet:     nil,
+				Fleet:      fleet,
+			}
+
+			return result, nil
+		}
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+
+		actual, err := adapter.Execute(t.Context(), planet.Id, afterArrival, simulate)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedStep := models.SimulationStep{
+			Timestamp: afterArrival,
+			Planet:    nil,
+			NextFleetEvent: &models.FleetEventContext{
+				Timestamp: fleet.Schedule.ArrivalAt,
+				Fleet:     fleet,
+				Planet:    nil,
+			},
+		}
+		assert.Equal(t, expectedStep, captured)
+		expectedResult := models.SimulationStepResult{
+			Resolution: models.FleetEventResolved,
+			Planet:     nil,
+			Fleet:      &fleet,
+		}
+		expectedResult.Fleet.Version++
+		assert.Equal(t, expectedResult, actual)
+	})
+
 	t.Run("loads fleet event when fleet has a destination", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
@@ -508,6 +554,52 @@ func TestIT_SimulationStepExecutor_ExecuteForDelete_LoadFleetBehavior(t *testing
 		assert.Equal(t, expectedResult, actual)
 	})
 
+	t.Run("loads fleet event with resources", func(t *testing.T) {
+		adapter, conn := newTestSimulationStepExecutor(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetResource)
+
+		var captured models.SimulationStep
+		simulate := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+			captured = step
+
+			fleet := new(step.NextFleetEvent.Fleet)
+			fleet.Version++
+
+			result := models.SimulationStepResult{
+				Resolution: models.FleetEventResolved,
+				Planet:     nil,
+				Fleet:      fleet,
+			}
+
+			return result, nil
+		}
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+
+		actual, err := adapter.ExecuteForDelete(t.Context(), planet.Id, afterArrival, simulate)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedStep := models.SimulationStep{
+			Timestamp: afterArrival,
+			Planet:    nil,
+			NextFleetEvent: &models.FleetEventContext{
+				Timestamp: fleet.Schedule.ArrivalAt,
+				Fleet:     fleet,
+				Planet:    nil,
+			},
+		}
+		assert.Equal(t, expectedStep, captured)
+		expectedResult := models.SimulationStepResult{
+			Resolution: models.FleetEventResolved,
+			Planet:     nil,
+			Fleet:      &fleet,
+		}
+		expectedResult.Fleet.Version++
+		assert.Equal(t, expectedResult, actual)
+	})
+
 	t.Run("loads fleet event when fleet has a destination", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
@@ -722,6 +814,52 @@ func TestIT_SimulationStepExecutor_ExecuteFleetForUniverse_LoadFleetBehavior(t *
 
 		planet, _, universe := insertTestPlanetForPlayer(t, conn)
 		fleet := insertTestFleet(t, conn, planet, addFleetShip)
+
+		var captured models.SimulationStep
+		simulate := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+			captured = step
+
+			fleet := new(step.NextFleetEvent.Fleet)
+			fleet.Version++
+
+			result := models.SimulationStepResult{
+				Resolution: models.FleetEventResolved,
+				Planet:     nil,
+				Fleet:      fleet,
+			}
+
+			return result, nil
+		}
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+
+		actual, err := adapter.ExecuteFleetForUniverse(t.Context(), universe.Id, afterArrival, simulate)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		expectedStep := models.SimulationStep{
+			Timestamp: afterArrival,
+			Planet:    nil,
+			NextFleetEvent: &models.FleetEventContext{
+				Timestamp: fleet.Schedule.ArrivalAt,
+				Fleet:     fleet,
+				Planet:    nil,
+			},
+		}
+		assert.Equal(t, expectedStep, captured)
+		expectedResult := models.SimulationStepResult{
+			Resolution: models.FleetEventResolved,
+			Planet:     nil,
+			Fleet:      &fleet,
+		}
+		expectedResult.Fleet.Version++
+		assert.Equal(t, expectedResult, actual)
+	})
+
+	t.Run("loads fleet event with resources", func(t *testing.T) {
+		adapter, conn := newTestSimulationStepExecutor(t)
+
+		planet, _, universe := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetResource)
 
 		var captured models.SimulationStep
 		simulate := func(step models.SimulationStep) (models.SimulationStepResult, error) {
@@ -4022,77 +4160,6 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		fleetBFromDb := loadFleetFromDb(t, conn, fleetB.Id)
 		assert.Equal(t, fleetB, fleetBFromDb)
 		assertFleetEventExists(t, conn, fleetB.Id, fleetB.Schedule.ArrivalAt)
-
-		// executionCtx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		// defer cancel()
-		// enteredA := make(chan struct{})
-		// releaseA := make(chan struct{})
-		// var releaseOnce sync.Once
-		// release := func() { releaseOnce.Do(func() { close(releaseA) }) }
-		// t.Cleanup(release)
-		// enteredB := make(chan struct{})
-		// startedB := make(chan struct{})
-		// doneA := make(chan error, 1)
-		// doneB := make(chan error, 1)
-
-		// createFleetA := generateFleetCreator(fleetA)
-		// simulateFirstDispatch := func(step models.SimulationStep) (models.SimulationStepResult, error) {
-		// 	close(enteredA)
-		// 	select {
-		// 	case <-releaseA:
-		// 	case <-executionCtx.Done():
-		// 		return models.SimulationStepResult{}, executionCtx.Err()
-		// 	}
-		// 	// Decrease the ship count on the first mutation
-		// 	step.Planet.Ships[0].Count--
-		// 	return createFleetA(step)
-		// }
-
-		// createFleetB := generateFleetCreator(fleetB)
-		// simulateSecondDispatch := func(step models.SimulationStep) (models.SimulationStepResult, error) {
-		// 	close(enteredB)
-		// 	// The second mutation should see the updated version and ship count
-		// 	assert.Equal(t, planet.Version+1, step.Planet.Version)
-		// 	assert.Equal(t, planet.Ships[0].Count-1, step.Planet.Ships[0].Count,
-		// 		"second dispatch should see the first dispatch's ship deduction")
-		// 	step.Planet.Ships[0].Count--
-		// 	return createFleetB(step)
-		// }
-
-		// executeFirstDispatch := func() {
-		// 	_, err := adapter.Execute(executionCtx, planet.Id, planet.UpdatedAt, simulateFirstDispatch)
-		// 	doneA <- err
-		// }
-		// executeSecondDispatch := func() {
-		// 	close(startedB)
-		// 	_, err := adapter.Execute(executionCtx, planet.Id, planet.UpdatedAt, simulateSecondDispatch)
-		// 	doneB <- err
-		// }
-		// go executeFirstDispatch()
-		// select {
-		// case <-enteredA:
-		// case <-executionCtx.Done():
-		// 	t.Fatal("first dispatch did not reach its simulator")
-		// }
-		// go executeSecondDispatch()
-		// <-startedB
-		// select {
-		// case <-enteredB:
-		// 	t.Error("second dispatch reached its simulator while the first held the source planet lock")
-		// case <-time.After(100 * time.Millisecond):
-		// }
-
-		// release()
-		// errA, errB := <-doneA, <-doneB
-		// require.NoError(t, errA, "first dispatch failed")
-		// require.NoError(t, errB, "second dispatch failed")
-
-		// assert.Equal(t, fleetA, loadFleetFromDb(t, conn, fleetA.Id))
-		// assert.Equal(t, fleetB, loadFleetFromDb(t, conn, fleetB.Id))
-		// assertFleetEventExists(t, conn, fleetA.Id, fleetA.Schedule.ArrivalAt)
-		// assertFleetEventExists(t, conn, fleetB.Id, fleetB.Schedule.ArrivalAt)
-		// assert.Equal(t, planet.Ships[0].Count-2, loadPlanetFromDb(t, conn, planet.Id).Ships[0].Count)
-		// assertPlanetVersion(t, conn, planet.Id, planet.Version+2)
 	})
 
 	t.Run("returns not found for a second deletion of the same planet without resolving it", func(t *testing.T) {
@@ -4851,7 +4918,8 @@ func insertTestFleetWithId(
 			},
 			Target: nil,
 		},
-		Ships: []models.FleetShip{},
+		Ships:     []models.FleetShip{},
+		Resources: []models.FleetResource{},
 		Schedule: models.FleetFlightSchedule{
 			ArrivalAt: source.UpdatedAt.Add(1 * time.Hour),
 			ReturnAt:  source.UpdatedAt.Add(2 * time.Hour),
@@ -4942,6 +5010,27 @@ func addFleetShip(t *testing.T, conn database.Connection, f *models.Fleet) {
 	require.NoError(t, err, "Actual err: %v", err)
 
 	f.Ships = append(f.Ships, ship)
+}
+
+func addFleetResource(t *testing.T, conn database.Connection, f *models.Fleet) {
+	t.Helper()
+
+	resource := models.FleetResource{
+		Resource: metalResourceId,
+		Amount:   182,
+	}
+
+	sqlQuery := `INSERT INTO fleet_resource (fleet, resource, amount) VALUES ($1, $2, $3)`
+	_, err := conn.Exec(
+		t.Context(),
+		sqlQuery,
+		f.Id,
+		resource.Resource,
+		resource.Amount,
+	)
+	require.NoError(t, err, "Actual err: %v", err)
+
+	f.Resources = append(f.Resources, resource)
 }
 
 // upsertFleetDestination inserts the coordinates/target defined for the fleet in the
@@ -5118,6 +5207,7 @@ func generateSampleFleet(p models.Planet) models.Fleet {
 				Count: 3,
 			},
 		},
+		Resources: []models.FleetResource{},
 		Schedule: models.FleetFlightSchedule{
 			ArrivalAt: p.UpdatedAt.Add(1 * time.Hour),
 			ReturnAt:  p.UpdatedAt.Add(2 * time.Hour),

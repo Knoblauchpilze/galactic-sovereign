@@ -1959,6 +1959,28 @@ func TestIT_SimulationStepContext_Resolve_CreateFleet(t *testing.T) {
 		assert.Equal(t, fleet, actual)
 	})
 
+	t.Run("persists fleet with resources", func(t *testing.T) {
+		conn, tx := newTestConnectionAndTransaction(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+
+		fleet := generateSampleFleet(planet)
+		fleet.Resources = []models.FleetResource{
+			{Resource: metalResourceId, Amount: 35},
+			{Resource: crystalResourceId, Amount: 42.65},
+		}
+
+		resolver := generateFleetCreator(fleet)
+
+		ctx := newPlanetStepContext(planet, false, resolver)
+		_, err := ctx.resolve(t.Context(), tx, planet.UpdatedAt)
+		require.NoError(t, err, "Actual err: %v", err)
+		tx.Close(t.Context())
+
+		actual := loadFleetFromDb(t, conn, fleet.Id)
+		assert.Equal(t, fleet, actual)
+	})
+
 	t.Run("persists updated planet", func(t *testing.T) {
 		conn, tx := newTestConnectionAndTransaction(t)
 
@@ -2105,6 +2127,30 @@ func TestIT_SimulationStepContext_Resolve_DeleteFleet(t *testing.T) {
 
 		planet, _, _ := insertTestPlanetForPlayer(t, conn)
 		fleet := insertTestFleet(t, conn, planet, addFleetShip)
+
+		resolver := generateFleetDeleter()
+
+		event := models.FleetEventContext{
+			Timestamp: fleet.Schedule.ArrivalAt,
+			Fleet:     fleet,
+			Planet:    nil,
+		}
+		ctx := newFleetStepContext(event, resolver)
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+		returned, err := ctx.resolve(t.Context(), tx, afterArrival)
+		require.NoError(t, err, "Actual err: %v", err)
+		tx.Close(t.Context())
+
+		require.Nil(t, returned.Fleet)
+		assertFleetDoesNotExist(t, conn, fleet.Id)
+	})
+
+	t.Run("deletes fleet with resources", func(t *testing.T) {
+		conn, tx := newTestConnectionAndTransaction(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetResource)
 
 		resolver := generateFleetDeleter()
 

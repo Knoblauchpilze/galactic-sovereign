@@ -63,6 +63,15 @@ FROM
 WHERE
 	fleet = $1`
 
+	listResourceForFleetQuery = `
+SELECT
+	resource,
+	amount
+FROM
+	fleet_resource
+WHERE
+	fleet = $1`
+
 	updateFleetQuery = `
 UPDATE
 	fleet
@@ -245,6 +254,16 @@ func loadFleetDetails(ctx context.Context, tx database.Transaction, dbFleet mapp
 		ctx,
 		tx,
 		listShipForFleetQuery,
+		dbFleet.Id,
+	)
+	if err != nil {
+		return fleet, err
+	}
+
+	fleet.Resources, err = db.QueryAllTx[models.FleetResource](
+		ctx,
+		tx,
+		listResourceForFleetQuery,
 		dbFleet.Id,
 	)
 	if err != nil {
