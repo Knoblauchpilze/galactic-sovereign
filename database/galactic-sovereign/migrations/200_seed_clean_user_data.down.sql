@@ -2,6 +2,7 @@
 DELETE FROM fleet_event;
 DELETE FROM fleet_flight;
 DELETE FROM fleet_destination;
+DELETE FROM fleet_resource;
 DELETE FROM fleet_ship;
 DELETE FROM fleet;
 

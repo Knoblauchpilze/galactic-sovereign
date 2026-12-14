@@ -18,6 +18,12 @@ WHERE fleet IN (
 		INNER JOIN planet AS p ON p.id = f.source
 		WHERE player = '92a686c0-9a0a-4bc3-aa1b-9a57ed7f09d5'
 );
+DELETE FROM fleet_resource
+WHERE fleet IN (
+	SELECT f.id FROM fleet AS f
+		INNER JOIN planet AS p ON p.id = f.source
+		WHERE player = '92a686c0-9a0a-4bc3-aa1b-9a57ed7f09d5'
+);
 DELETE FROM fleet_ship
 WHERE fleet IN (
 	SELECT f.id FROM fleet AS f

@@ -15,7 +15,17 @@ CREATE TABLE fleet_ship(
   ship UUID NOT NULL,
   count INTEGER NOT NULL,
   FOREIGN KEY (fleet) REFERENCES fleet(id),
-  FOREIGN KEY (ship) REFERENCES ship(id)
+  FOREIGN KEY (ship) REFERENCES ship(id),
+  UNIQUE (fleet)
+);
+
+CREATE TABLE fleet_resource(
+  fleet UUID NOT NULL,
+  resource UUID NOT NULL,
+  amount NUMERIC(15, 5) NOT NULL,
+  FOREIGN KEY (fleet) REFERENCES fleet(id),
+  FOREIGN KEY (resource) REFERENCES resource(id),
+  UNIQUE (fleet)
 );
 
 CREATE INDEX fleet_ship_fleet_index ON fleet_ship(fleet);
