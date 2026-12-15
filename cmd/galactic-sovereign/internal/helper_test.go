@@ -263,6 +263,46 @@ func makeArrivalAtTime(
 	require.Equal(t, int64(1), affected, "fleet flight not found: %s", fleet)
 }
 
+// makeReturnAtTime updates the timestamps so that it appears that the fleet was created
+// a second before `moment` and is returning exactly at moment.
+func makeReturnAtTime(
+	t *testing.T,
+	conn database.Connection,
+	fleet uuid.UUID,
+	moment time.Time,
+) {
+	t.Helper()
+
+	aSecondBeforeMoment := moment.Add(-1 * time.Second)
+	affected, err := conn.Exec(
+		t.Context(),
+		`UPDATE fleet SET created_at = $1, updated_at = $1 WHERE id = $2`,
+		aSecondBeforeMoment,
+		fleet,
+	)
+	require.NoError(t, err, "Actual err: %v", err)
+	require.Equal(t, int64(1), affected, "fleet not found: %s", fleet)
+
+	affected, err = conn.Exec(
+		t.Context(),
+		`UPDATE fleet_event SET next_event_at = $1 WHERE fleet = $2`,
+		moment,
+		fleet,
+	)
+	require.NoError(t, err, "Actual err: %v", err)
+	require.Equal(t, int64(1), affected, "fleet event not found: %s", fleet)
+
+	affected, err = conn.Exec(
+		t.Context(),
+		`UPDATE fleet_flight SET arrival_at = $1, return_at = $2 WHERE fleet = $3`,
+		aSecondBeforeMoment,
+		moment,
+		fleet,
+	)
+	require.NoError(t, err, "Actual err: %v", err)
+	require.Equal(t, int64(1), affected, "fleet flight not found: %s", fleet)
+}
+
 // insertTestPlanet allows to create a new planet for a player with random coordinates
 // Coordinates might collide with existing planets but this should be rare. If it's too
 // frequent, a more reliable system to pick coordinates should be implemented.

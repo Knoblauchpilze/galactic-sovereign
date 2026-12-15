@@ -668,7 +668,7 @@ func TestIT_Server_Fleets(t *testing.T) {
 			"Metal stock is not consistent with starting value and fleet cargo",
 		)
 
-		// Update the fleet time to make it processable
+		// Update the fleet arrival to make it processable
 		makeArrivalAtTime(t, conn, fleet.Id, time.Now())
 
 		// Fetching the planet should trigger the fleet event which will deposit
@@ -684,8 +684,21 @@ func TestIT_Server_Fleets(t *testing.T) {
 			"Metal stock is not consistent with starting value and fleet cargo",
 		)
 
-		// TODO: Add logic to update the fleet event and see that resources
-		// are not added again when the fleet returns
+		// Update the fleet return to make it processable
+		makeReturnAtTime(t, conn, fleet.Id, time.Now())
+
+		// Fetching the planet should trigger the fleet event which will deposit
+		// resources. Considering that planets start with 500 metal and that the
+		// fleet carries 150, around 650 is expected, plus a bit of variability
+		// due to test processing time.
+		homeworld1 = doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player1.Homeworld.String()),
+		)
+		actual = findResource(t, homeworld1, metalResourceId)
+		assert.InDeltaf(
+			t, 350, actual.Amount, 0.5,
+			"Metal stock is not consistent with starting value and fleet cargo",
+		)
 	})
 }
 
