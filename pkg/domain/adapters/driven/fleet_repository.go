@@ -32,6 +32,11 @@ INSERT INTO
 	fleet_ship (fleet, ship, count)
 	VALUES ($1, $2, $3)`
 
+	createFleetResourceQuery = `
+INSERT INTO
+	fleet_resource (fleet, resource, amount)
+	VALUES ($1, $2, $3)`
+
 	getFleetQuery = `
 SELECT
 	f.id,
@@ -105,6 +110,7 @@ SET
 	deleteFleetEventQuery       = `DELETE FROM fleet_event WHERE fleet = $1`
 	deleteFleetFlightQuery      = `DELETE FROM fleet_flight WHERE fleet = $1`
 	deleteFleetDestinationQuery = `DELETE FROM fleet_destination WHERE fleet = $1`
+	deleteFleetResourcesQuery   = `DELETE FROM fleet_resource WHERE fleet = $1`
 	deleteFleetShipsQuery       = `DELETE FROM fleet_ship WHERE fleet = $1`
 	deleteFleetQuery            = `DELETE FROM fleet WHERE id = $1`
 
@@ -230,6 +236,19 @@ func createFleetWithDetails(
 		}
 	}
 
+	for _, r := range fleet.Resources {
+		_, err := tx.Exec(
+			ctx,
+			createFleetResourceQuery,
+			fleet.Id,
+			r.Resource,
+			r.Amount,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -346,6 +365,11 @@ func updateFleetDetails(
 		return err
 	}
 
+	err = recreateFleetResources(ctx, tx, fleet)
+	if err != nil {
+		return err
+	}
+
 	affected, err := tx.Exec(
 		ctx,
 		updateFleetQuery,
@@ -393,6 +417,31 @@ func recreateFleetShips(ctx context.Context, tx database.Transaction, fleet mode
 	return nil
 }
 
+// recreateFleetResources deletes the resources attached to a fleet and recreate them completely.
+// It allows to handle cases where a mutator function removed some resources for example due
+// to the fleet depositing resources on the destination planet.
+func recreateFleetResources(ctx context.Context, tx database.Transaction, fleet models.Fleet) error {
+	_, err := tx.Exec(ctx, deleteFleetResourcesQuery, fleet.Id)
+	if err != nil {
+		return err
+	}
+
+	for _, r := range fleet.Resources {
+		_, err := tx.Exec(
+			ctx,
+			createFleetResourceQuery,
+			fleet.Id,
+			r.Resource,
+			r.Amount,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func deleteFleetAndDetails(ctx context.Context, tx database.Transaction, id uuid.UUID) error {
 	_, err := tx.Exec(ctx, deleteFleetEventQuery, id)
 	if err != nil {
@@ -405,6 +454,11 @@ func deleteFleetAndDetails(ctx context.Context, tx database.Transaction, id uuid
 	}
 
 	_, err = tx.Exec(ctx, deleteFleetDestinationQuery, id)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec(ctx, deleteFleetResourcesQuery, id)
 	if err != nil {
 		return err
 	}

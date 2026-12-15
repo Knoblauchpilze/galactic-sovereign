@@ -1813,6 +1813,66 @@ func TestIT_SimulationStepContext_Resolve_SaveFleet(t *testing.T) {
 		assert.Equal(t, []models.FleetShip{}, actual.Ships)
 	})
 
+	t.Run("persists updated fleet resources", func(t *testing.T) {
+		conn, tx := newTestConnectionAndTransaction(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetShip, addFleetResource)
+		initialAmount := fleet.Resources[0].Amount
+
+		resolver := generateFleetSimulator(func(f *models.Fleet) {
+			f.Resources[0].Amount -= 1.5
+			f.Version++
+		})
+
+		event := models.FleetEventContext{
+			Timestamp: fleet.Schedule.ArrivalAt,
+			Fleet:     fleet,
+			Planet:    nil,
+		}
+		ctx := newFleetStepContext(event, resolver)
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+		returned, err := ctx.resolve(t.Context(), tx, afterArrival)
+		require.NoError(t, err, "Actual err: %v", err)
+		tx.Close(t.Context())
+
+		actual := loadFleetFromDb(t, conn, fleet.Id)
+		expected := []models.FleetResource{
+			{Resource: fleet.Resources[0].Resource, Amount: initialAmount - 1.5},
+		}
+		assert.Equal(t, expected, actual.Resources)
+		assert.Equal(t, actual.Resources, returned.Fleet.Resources)
+	})
+
+	t.Run("persists deleted fleet resources", func(t *testing.T) {
+		conn, tx := newTestConnectionAndTransaction(t)
+
+		planet, _, _ := insertTestPlanetForPlayer(t, conn)
+		fleet := insertTestFleet(t, conn, planet, addFleetShip, addFleetResource)
+
+		resolver := generateFleetSimulator(func(f *models.Fleet) {
+			f.Resources = []models.FleetResource{}
+			f.Version++
+		})
+
+		event := models.FleetEventContext{
+			Timestamp: fleet.Schedule.ArrivalAt,
+			Fleet:     fleet,
+			Planet:    nil,
+		}
+		ctx := newFleetStepContext(event, resolver)
+
+		afterArrival := fleet.Schedule.ArrivalAt.Add(1 * time.Minute)
+		returned, err := ctx.resolve(t.Context(), tx, afterArrival)
+		require.NoError(t, err, "Actual err: %v", err)
+		tx.Close(t.Context())
+
+		actual := loadFleetFromDb(t, conn, fleet.Id)
+		assert.Equal(t, actual.Resources, returned.Fleet.Resources)
+		assert.Equal(t, []models.FleetResource{}, actual.Resources)
+	})
+
 	t.Run("persists updated fleet status", func(t *testing.T) {
 		conn, tx := newTestConnectionAndTransaction(t)
 
