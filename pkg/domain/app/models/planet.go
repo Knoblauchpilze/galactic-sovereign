@@ -292,8 +292,26 @@ func (p *Planet) AddShips(ships []FleetShip) {
 	}
 
 	for _, s := range ships {
-		id := temp[s.Ship]
-		p.Ships[id].Count += s.Count
+		id, ok := temp[s.Ship]
+		if ok {
+			p.Ships[id].Count += s.Count
+		}
+	}
+
+	p.Version++
+}
+
+func (p *Planet) AddResources(resources []FleetResource) {
+	temp := make(map[uuid.UUID]int)
+	for id, r := range p.Resources {
+		temp[r.Resource] = id
+	}
+
+	for _, r := range resources {
+		id, ok := temp[r.Resource]
+		if ok {
+			p.Resources[id].Amount += r.Amount
+		}
 	}
 
 	p.Version++

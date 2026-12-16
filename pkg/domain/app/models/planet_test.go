@@ -1537,6 +1537,70 @@ func TestUnit_Planet_AddShips(t *testing.T) {
 		assert.Equal(t, initialVersion+1, p.Version)
 		assert.Equal(t, initialUpdatedAt, p.UpdatedAt)
 	})
+
+	t.Run("does not add unknown resource to planet", func(t *testing.T) {
+		p := generateTestPlanet(t)
+
+		p.Ships = []PlanetShip{
+			{Ship: lightFighterId, Count: 10},
+		}
+		initialVersion := p.Version
+		initialUpdatedAt := p.UpdatedAt
+
+		ships := []FleetShip{{Ship: smallCargoId, Count: 4}}
+		p.AddShips(ships)
+
+		expected := []PlanetShip{
+			{Ship: lightFighterId, Count: 10},
+		}
+		assert.Equal(t, expected, p.Ships)
+		assert.Equal(t, initialVersion+1, p.Version)
+		assert.Equal(t, initialUpdatedAt, p.UpdatedAt)
+	})
+}
+
+func TestUnit_Planet_AddResources(t *testing.T) {
+	t.Run("adds fleet resource amount to matching resource", func(t *testing.T) {
+		p := generateTestPlanet(t)
+
+		p.Resources = []PlanetResource{
+			{Resource: metalResourceId, Amount: 10.1},
+			{Resource: crystalResourceId, Amount: 5.2},
+		}
+		initialVersion := p.Version
+		initialUpdatedAt := p.UpdatedAt
+
+		resources := []FleetResource{{Resource: crystalResourceId, Amount: 4.1}}
+		p.AddResources(resources)
+
+		expected := []PlanetResource{
+			{Resource: metalResourceId, Amount: 10.1},
+			{Resource: crystalResourceId, Amount: 9.3},
+		}
+		assert.Equal(t, expected, p.Resources)
+		assert.Equal(t, initialVersion+1, p.Version)
+		assert.Equal(t, initialUpdatedAt, p.UpdatedAt)
+	})
+
+	t.Run("does not add unknown resource to planet", func(t *testing.T) {
+		p := generateTestPlanet(t)
+
+		p.Resources = []PlanetResource{
+			{Resource: metalResourceId, Amount: 10.1},
+		}
+		initialVersion := p.Version
+		initialUpdatedAt := p.UpdatedAt
+
+		resources := []FleetResource{{Resource: crystalResourceId, Amount: 4.1}}
+		p.AddResources(resources)
+
+		expected := []PlanetResource{
+			{Resource: metalResourceId, Amount: 10.1},
+		}
+		assert.Equal(t, expected, p.Resources)
+		assert.Equal(t, initialVersion+1, p.Version)
+		assert.Equal(t, initialUpdatedAt, p.UpdatedAt)
+	})
 }
 
 func generateTestPlanet(

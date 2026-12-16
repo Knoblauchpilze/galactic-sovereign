@@ -122,14 +122,17 @@ func (f *Fleet) ApplyReturn(target *Planet) error {
 		return domainerrors.ErrWrongFleetTarget
 	}
 
-	if f.UpdatedAt != f.Schedule.ReturnAt {
+	if f.UpdatedAt != f.Schedule.ReturnAt || f.Schedule.Status != StatusReturning {
 		return domainerrors.ErrFleetNotUpToDate
 	}
 	if target.UpdatedAt != f.Schedule.ReturnAt {
 		return domainerrors.ErrPlanetNotUpToDate
 	}
 
+	f.depositResources(target)
 	target.AddShips(f.Ships)
+
+	// TODO: Increase version?
 
 	return nil
 }
@@ -158,18 +161,11 @@ func (f *Fleet) Completed() bool {
 }
 
 func (f *Fleet) depositResources(target *Planet) {
-	temp := make(map[uuid.UUID]float64)
-	for _, resource := range f.Resources {
-		temp[resource.Resource] = resource.Amount
+	if target == nil {
+		return
 	}
 
-	for id, r := range target.Resources {
-		maybeCargo, ok := temp[r.Resource]
-		if ok {
-			target.Resources[id].Amount += maybeCargo
-		}
-	}
-
+	target.AddResources(f.Resources)
 	f.Resources = []FleetResource{}
 }
 

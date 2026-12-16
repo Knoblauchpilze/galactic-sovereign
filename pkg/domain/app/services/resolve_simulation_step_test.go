@@ -135,7 +135,7 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 		require.NotNil(t, result.Planet)
 		assert.Equal(t, target.Id, result.Planet.Id)
 		assert.Equal(t, t2, result.Planet.UpdatedAt)
-		assert.Equal(t, 2, result.Planet.Version)
+		assert.Equal(t, 3, result.Planet.Version)
 	})
 
 	t.Run("does not advance planet when fleet arrives to an empty location", func(t *testing.T) {
@@ -182,7 +182,7 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 		assert.Nil(t, result.Planet)
 	})
 
-	t.Run("applies arrival to fleet when fleet arrives", func(t *testing.T) {
+	t.Run("marks fleet as returning when fleet arrives", func(t *testing.T) {
 		source := models.Planet{
 			Id:        uuid.New(),
 			CreatedAt: t1,
@@ -230,7 +230,65 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 		assert.Equal(t, models.StatusReturning, result.Fleet.Schedule.Status)
 	})
 
-	t.Run("arrival to planet when fleet arrives", func(t *testing.T) {
+	t.Run("transfers resources from fleet to planet when fleet arrives", func(t *testing.T) {
+		source := models.Planet{
+			Id:        uuid.New(),
+			CreatedAt: t1,
+			UpdatedAt: t1,
+			Version:   1,
+		}
+		target := models.Planet{
+			Id: uuid.New(),
+			Resources: []models.PlanetResource{
+				{Resource: metalResourceId, Amount: 56.3},
+			},
+			CreatedAt: t1,
+			UpdatedAt: t1,
+			Version:   1,
+		}
+		fleet := models.Fleet{
+			Id:     uuid.New(),
+			Source: source.Id,
+			Destination: models.FleetDestination{
+				Target: &target.Id,
+			},
+			Resources: []models.FleetResource{
+				{Resource: metalResourceId, Amount: 36},
+			},
+			Schedule: models.FleetFlightSchedule{
+				ArrivalAt: t2,
+				ReturnAt:  t4,
+				Status:    models.StatusOutbound,
+			},
+			CreatedAt: t1,
+			UpdatedAt: t1,
+			Version:   1,
+		}
+
+		step := models.SimulationStep{
+			Timestamp: t3,
+			Planet:    nil,
+			NextFleetEvent: &models.FleetEventContext{
+				Timestamp: t2,
+				Fleet:     fleet,
+				Planet:    &target,
+			},
+		}
+
+		result, err := ResolveSimulationStepThen(noOpMutator)(step)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, models.FleetEventResolved, result.Resolution)
+		require.NotNil(t, result.Fleet)
+		assert.Empty(t, result.Fleet.Resources)
+		require.NotNil(t, result.Planet)
+		expectedResources := []models.PlanetResource{
+			{Resource: metalResourceId, Amount: 92.3},
+		}
+		assert.Equal(t, expectedResources, result.Planet.Resources)
+	})
+
+	t.Run("does not register ship on planet when fleet arrives", func(t *testing.T) {
 		source := models.Planet{
 			Id:        uuid.New(),
 			CreatedAt: t1,
@@ -242,9 +300,8 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 			CreatedAt: t1,
 			UpdatedAt: t1,
 			Version:   1,
-			Resources: []models.PlanetResource{
-				{Resource: metalResourceId, Amount: 87},
-				{Resource: crystalResourceId, Amount: 123},
+			Ships: []models.PlanetShip{
+				{Ship: lightFighterId, Count: 2},
 			},
 		}
 		fleet := models.Fleet{
@@ -253,9 +310,8 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 			Destination: models.FleetDestination{
 				Target: &target.Id,
 			},
-			Resources: []models.FleetResource{
-				{Resource: metalResourceId, Amount: 51},
-				{Resource: crystalResourceId, Amount: 27},
+			Ships: []models.FleetShip{
+				{Ship: lightFighterId, Count: 3},
 			},
 			Schedule: models.FleetFlightSchedule{
 				ArrivalAt: t2,
@@ -283,12 +339,14 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 		assert.Equal(t, models.FleetEventResolved, result.Resolution)
 		require.NotNil(t, result.Planet)
 		require.NotNil(t, result.Fleet)
-		expectedPlanetResources := []models.PlanetResource{
-			{Resource: metalResourceId, Amount: 138},
-			{Resource: crystalResourceId, Amount: 150},
+		expectedPlanetShips := []models.PlanetShip{
+			{Ship: lightFighterId, Count: 2},
 		}
-		assert.Equal(t, expectedPlanetResources, result.Planet.Resources)
-		assert.Equal(t, []models.FleetResource{}, result.Fleet.Resources)
+		assert.Equal(t, expectedPlanetShips, result.Planet.Ships)
+		expectedFleetShips := []models.FleetShip{
+			{Ship: lightFighterId, Count: 3},
+		}
+		assert.Equal(t, expectedFleetShips, result.Fleet.Ships)
 	})
 
 	t.Run("deletes fleet when fleet returns", func(t *testing.T) {
@@ -381,14 +439,62 @@ func TestUnit_ResolveSimulationStepThen(t *testing.T) {
 		require.NotNil(t, result.Planet)
 		assert.Equal(t, source.Id, result.Planet.Id)
 		assert.Equal(t, t4, result.Planet.UpdatedAt)
-		assert.Equal(t, 3, result.Planet.Version)
+		assert.Equal(t, 4, result.Planet.Version)
 	})
 
-	t.Run("applies return to fleet when fleet returns", func(t *testing.T) {
-		// TODO: No op for now
+	t.Run("transfers resources from fleet to planet when fleet returns", func(t *testing.T) {
+		source := models.Planet{
+			Id:        uuid.New(),
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+			Resources: []models.PlanetResource{
+				{Resource: crystalResourceId, Amount: 12.5},
+				{Resource: metalResourceId, Amount: 27.9},
+			},
+		}
+		fleet := models.Fleet{
+			Id:     uuid.New(),
+			Source: source.Id,
+			Destination: models.FleetDestination{
+				Target: nil,
+			},
+			Resources: []models.FleetResource{
+				{Resource: crystalResourceId, Amount: 59.25},
+			},
+			Schedule: models.FleetFlightSchedule{
+				ArrivalAt: t2,
+				ReturnAt:  t4,
+				Status:    models.StatusReturning,
+			},
+			CreatedAt: t1,
+			UpdatedAt: t2,
+			Version:   1,
+		}
+
+		step := models.SimulationStep{
+			Timestamp: t4,
+			Planet:    nil,
+			NextFleetEvent: &models.FleetEventContext{
+				Timestamp: t4,
+				Fleet:     fleet,
+				Planet:    &source,
+			},
+		}
+
+		result, err := ResolveSimulationStepThen(noOpMutator)(step)
+		require.NoError(t, err, "Actual err: %v", err)
+
+		assert.Equal(t, models.FleetDeleted, result.Resolution)
+		require.NotNil(t, result.Planet)
+		expectedResources := []models.PlanetResource{
+			{Resource: crystalResourceId, Amount: 71.75},
+			{Resource: metalResourceId, Amount: 27.9},
+		}
+		assert.Equal(t, expectedResources, result.Planet.Resources)
 	})
 
-	t.Run("applies return to planet when fleet returns", func(t *testing.T) {
+	t.Run("registers fleet ships on planet when fleet returns", func(t *testing.T) {
 		source := models.Planet{
 			Id:        uuid.New(),
 			CreatedAt: t1,
