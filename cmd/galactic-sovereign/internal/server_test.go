@@ -700,6 +700,86 @@ func TestIT_Server_Fleets(t *testing.T) {
 			"Metal stock is not consistent with starting value and fleet cargo",
 		)
 	})
+
+	t.Run("create a fleet with cargo and delivers it upon return", func(t *testing.T) {
+		conn := newTestConnection(t)
+		conf := newTestServerConfig()
+
+		s := CreateGameServer(conf, conn, slog.Default())
+		baseUrl := asyncStartServer(t, s)
+
+		// Create a player
+		playerReq := dtos.PlayerDtoRequest{
+			ApiUser:  uuid.New(),
+			Universe: oberonUniverseId,
+			Name:     "test-player-1",
+		}
+		player := doPost[dtos.PlayerDtoResponse](
+			t, urlFor(baseUrl, "players"), playerReq,
+		)
+
+		// Prepare to make sure there's an expected amount of resources/ships
+		// on the planets
+		bumpPlanetShip(t, conn, player.Homeworld, lightFighterId, 5)
+
+		// Create a fleet
+		fleetReq := dtos.FleetDtoRequest{
+			Mission: dtos.MissionColonize,
+			Destination: dtos.FleetDestinationDtoRequest{
+				// The modulo allows to wrap when the planet is in the last galaxy of
+				// the universe. Oberon has 9 galaxies.
+				Galaxy:      new((player.Planets[0].Coordinate.Galaxy + 1) % 9),
+				SolarSystem: &player.Planets[0].Coordinate.SolarSystem,
+				Position:    &player.Planets[0].Coordinate.Position,
+			},
+			Ships: []dtos.FleetShipDtoRequest{
+				{Ship: lightFighterId, Count: 3},
+			},
+			Resources: []dtos.FleetResourceDtoRequest{
+				{Resource: metalResourceId, Amount: 149},
+			},
+		}
+
+		fleet := doPost[dtos.FleetDtoResponse](
+			t, urlFor(baseUrl, "planets", player.Homeworld.String(), "fleets"), fleetReq,
+		)
+		expectedShips := []dtos.FleetShipDtoResponse{
+			{Ship: lightFighterId, Count: 3},
+		}
+		expectedFleetResources := []dtos.FleetResourceDtoResponse{
+			{Resource: metalResourceId, Amount: 149.0},
+		}
+		assert.Equal(t, expectedShips, fleet.Ships)
+		assert.Equal(t, expectedFleetResources, fleet.Resources)
+
+		// Fetch the planet to verify resources
+		// The planet starts with 500 resources. 149 get deducted and there should
+		// be a small production due to the time the test takes to run.
+		homeworld := doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player.Homeworld.String()),
+		)
+		actual := findResource(t, homeworld, metalResourceId)
+		assert.InDeltaf(
+			t, 351, actual.Amount, 0.5,
+			"Metal stock is not consistent with starting value and fleet cargo",
+		)
+
+		// Set the fleet to returning so its return event can be processed
+		makeReturnAtTime(t, conn, fleet.Id, time.Now())
+
+		// Fetching the planet should trigger the fleet event which will deposit
+		// resources. Considering that planets start with 500 metal and that the
+		// fleet carries back 149, around 500 is expected (the starting amount),
+		// plus a bit of variability due to test processing time.
+		homeworld = doGet[dtos.PlanetDtoResponse](
+			t, urlFor(baseUrl, "planets", player.Homeworld.String()),
+		)
+		actual = findResource(t, homeworld, metalResourceId)
+		assert.InDeltaf(
+			t, 500, actual.Amount, 0.5,
+			"Metal stock is not consistent with starting value and fleet cargo",
+		)
+	})
 }
 
 func findShip(t *testing.T, universe dtos.UniverseDtoResponse, shipName string) dtos.ShipDtoResponse {

@@ -264,8 +264,8 @@ func makeArrivalAtTime(
 	require.Equal(t, int64(1), affected, "fleet flight not found: %s", fleet)
 }
 
-// makeReturnAtTime updates the timestamps so that it appears that the fleet was created
-// a second before `moment` and is returning exactly at moment.
+// makeReturnAtTime sets the fleet up as returning and makes its return event
+// processable at moment.
 func makeReturnAtTime(
 	t *testing.T,
 	conn database.Connection,
@@ -286,7 +286,9 @@ func makeReturnAtTime(
 
 	affected, err = conn.Exec(
 		t.Context(),
-		`UPDATE fleet_event SET next_event_at = $1 WHERE fleet = $2`,
+		`UPDATE fleet_event
+			SET next_event_at = $1, event_type = 'RETURN'
+			WHERE fleet = $2`,
 		moment,
 		fleet,
 	)
@@ -295,7 +297,9 @@ func makeReturnAtTime(
 
 	affected, err = conn.Exec(
 		t.Context(),
-		`UPDATE fleet_flight SET arrival_at = $1, return_at = $2 WHERE fleet = $3`,
+		`UPDATE fleet_flight
+			SET arrival_at = $1, return_at = $2, status = 'RETURNING'
+			WHERE fleet = $3`,
 		aSecondBeforeMoment,
 		moment,
 		fleet,
