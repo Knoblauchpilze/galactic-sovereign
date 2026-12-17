@@ -43,7 +43,6 @@ var (
 
 func TestMain(m *testing.M) {
 	code := m.Run()
-	// TODO: Test mode does not work
 	gin.SetMode(gin.TestMode)
 	sharedDbContainer.Teardown()
 	os.Exit(code)
