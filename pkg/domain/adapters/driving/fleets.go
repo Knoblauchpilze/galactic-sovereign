@@ -16,6 +16,7 @@ import (
 func FleetEndpoints(
 	createUsecase drivingports.ForCreatingFleet,
 	fetchUsecase drivingports.ForFetchingFleets,
+	deleteUsecase drivingports.ForDeletingFleet,
 ) Routes {
 	var out Routes
 
@@ -26,6 +27,10 @@ func FleetEndpoints(
 	handler = generateHandler(listFleetsForPlayer, fetchUsecase)
 	list := rest.NewRoute(http.MethodGet, "/players/:id/fleets", handler)
 	out = append(out, list)
+
+	handler = generateHandler(deleteFleet, deleteUsecase)
+	delete := rest.NewRoute(http.MethodDelete, "/fleets/:id", handler)
+	out = append(out, delete)
 
 	return out
 }
@@ -140,4 +145,33 @@ func listFleetsForPlayer(c *gin.Context, usecase drivingports.ForFetchingFleets)
 	out := mappers.ToFleetsResponse(fleets)
 
 	c.JSON(http.StatusOK, out)
+}
+
+// deletePlayer godoc
+//
+//	@Summary		Delete fleet
+//	@Description	Deletes a fleet by id.
+//	@Tags			fleets
+//	@Produce		json
+//	@Param			id	path		string	true	"Fleet id (UUID)"	Format(uuid)
+//	@Success		204
+//	@Failure		400	{object}	rest.ResponseEnvelope[string]
+//	@Failure		500	{object}	rest.ResponseEnvelope[string]
+//	@Router			/fleets/{id} [delete]
+func deleteFleet(c *gin.Context, usecase drivingports.ForDeletingFleet) {
+	maybeId := c.Param("id")
+	id, err := uuid.Parse(maybeId)
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, "invalid id syntax")
+		return
+	}
+
+	err = usecase.Delete(c.Request.Context(), id)
+	if err != nil {
+		logError(c.Request, "Failed to delete fleet", slog.Any("error", err))
+		c.AbortWithStatusJSON(http.StatusInternalServerError, "failed to delete fleet")
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }

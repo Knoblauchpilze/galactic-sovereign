@@ -1546,6 +1546,52 @@ const docTemplate = `{
         "url": ""
     },
     "paths": {
+        "/fleets/{id}": {
+            "delete": {
+                "description": "Deletes a fleet by id.",
+                "parameters": [
+                    {
+                        "description": "Fleet id (UUID)",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/rest.ResponseEnvelope-string"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/rest.ResponseEnvelope-string"
+                                }
+                            }
+                        },
+                        "description": "Internal Server Error"
+                    }
+                },
+                "summary": "Delete fleet",
+                "tags": [
+                    "fleets"
+                ]
+            }
+        },
         "/healthcheck": {
             "get": {
                 "description": "Returns service health based on database connectivity.",

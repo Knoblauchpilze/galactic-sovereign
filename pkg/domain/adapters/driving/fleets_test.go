@@ -679,6 +679,67 @@ func TestUnit_Fleets_ListFleetsForPlayer(t *testing.T) {
 	})
 }
 
+func TestUnit_Fleets_DeleteFleet(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockUsecase := drivingportstest.NewMockForDeletingFleet(ctrl)
+
+	t.Run("returns 400 when id is invalid", func(t *testing.T) {
+		handler := generateHandler[drivingports.ForDeletingFleet](
+			deleteFleet,
+			mockUsecase,
+		)
+		r := createTestGinRouter(t, http.MethodDelete, "/:id", handler)
+
+		req := generateTestRequest(t, http.MethodDelete, addInvalidUuidPathParam)
+		rw := httptest.NewRecorder()
+		r.ServeHTTP(rw, req)
+
+		assert.Equal(t, http.StatusBadRequest, rw.Code)
+		actual := decodeResponseBody[string](t, rw)
+		assert.Equal(t, "invalid id syntax", actual)
+	})
+
+	t.Run("forwards deletion to use case", func(t *testing.T) {
+		mockUsecase.EXPECT().
+			Delete(gomock.Any(), sampleUuid).
+			Times(1).
+			Return(nil)
+
+		handler := generateHandler[drivingports.ForDeletingFleet](
+			deleteFleet,
+			mockUsecase,
+		)
+		r := createTestGinRouter(t, http.MethodDelete, "/:id", handler)
+
+		req := generateTestRequest(t, http.MethodDelete, addSampleUuidPathParam)
+		rw := httptest.NewRecorder()
+		r.ServeHTTP(rw, req)
+
+		assert.Equal(t, http.StatusNoContent, rw.Code)
+	})
+
+	t.Run("returns 500 when use case fails", func(t *testing.T) {
+		mockUsecase.EXPECT().
+			Delete(gomock.Any(), gomock.Any()).
+			Times(1).
+			Return(errors.New("stubbed error"))
+
+		handler := generateHandler[drivingports.ForDeletingFleet](
+			deleteFleet,
+			mockUsecase,
+		)
+		r := createTestGinRouter(t, http.MethodDelete, "/:id", handler)
+
+		req := generateTestRequest(t, http.MethodDelete, addSampleUuidPathParam)
+		rw := httptest.NewRecorder()
+		r.ServeHTTP(rw, req)
+
+		assert.Equal(t, http.StatusInternalServerError, rw.Code)
+		actual := decodeResponseBody[string](t, rw)
+		assert.Equal(t, "failed to delete fleet", actual)
+	})
+}
+
 func generateSampleFleetDtoRequest() dtos.FleetDtoRequest {
 	return dtos.FleetDtoRequest{
 		Mission: dtos.MissionColonize,
