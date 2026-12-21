@@ -148,7 +148,7 @@ func registerFleetsRoutes(
 
 	fetchUsecase := usecases.NewFetchFleetsUseCase(playerRepo, simulator, fleetRepo, clock)
 	createUseCase := usecases.NewCreateFleetUseCase(universeRepo, simulator, clock)
-	deleteUseCase := usecases.NewDeleteFleetUseCase()
+	deleteUseCase := usecases.NewDeleteFleetUseCase(simulator, clock)
 
 	for _, route := range drivingadapters.FleetEndpoints(createUseCase, fetchUsecase, deleteUseCase) {
 		if err := s.AddRoute(route); err != nil {

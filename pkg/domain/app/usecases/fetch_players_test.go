@@ -179,6 +179,36 @@ func TestUnit_FetchPlayers_Get(t *testing.T) {
 		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
 	})
 
+	t.Run("returns error when executor indicates that a fleet has been cancelled", func(t *testing.T) {
+		suite := setupFetchPlayersTestSuite(t)
+		player := models.Player{
+			Id:       uuid.New(),
+			ApiUser:  uuid.New(),
+			Universe: uuid.New(),
+			Name:     "my-player",
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlayerId(gomock.Any(), player.Id).
+			Times(1).
+			Return(player.Universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
+			Fleet: &models.Fleet{
+				Id: uuid.New(),
+			},
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), player.Universe, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		_, err := suite.usecase.Get(t.Context(), player.Id)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
 	t.Run("returns error when repository fails", func(t *testing.T) {
 		suite := setupFetchPlayersTestSuite(t)
 		player := models.Player{
@@ -391,6 +421,36 @@ func TestUnit_FetchPlayers_ListForApiUser(t *testing.T) {
 		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
 		result := models.SimulationStepResult{
 			Resolution: models.FleetCreated,
+			Fleet: &models.Fleet{
+				Id: uuid.New(),
+			},
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), player.Universe, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		_, err := suite.usecase.ListForApiUser(t.Context(), player.ApiUser)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
+	t.Run("returns error when executor indicates that a fleet has been cancelled", func(t *testing.T) {
+		suite := setupFetchPlayersTestSuite(t)
+		player := models.Player{
+			Id:       uuid.New(),
+			ApiUser:  uuid.New(),
+			Universe: uuid.New(),
+			Name:     "my-player",
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByApiUser(gomock.Any(), player.ApiUser).
+			Times(1).
+			Return([]uuid.UUID{player.Universe}, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
 			Fleet: &models.Fleet{
 				Id: uuid.New(),
 			},

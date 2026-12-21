@@ -37,6 +37,7 @@ const (
 	FleetEventResolved ResolutionResult = iota
 	FleetDeleted
 	FleetCreated
+	FleetCancelled
 	PlanetUpdated
 	PlanetDeleted
 )

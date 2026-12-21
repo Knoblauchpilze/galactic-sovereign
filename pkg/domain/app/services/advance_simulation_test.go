@@ -125,6 +125,27 @@ func TestUnit_AdvanceSimulationUntil(t *testing.T) {
 		assert.Equal(t, result, result)
 	})
 
+	t.Run("returns error when resolver returns FleetCancelled", func(t *testing.T) {
+		suite := setupSimulationStepTestSuite(t)
+
+		planet := generateSamplePlanet()
+		fleet := generateSampleFleet(planet)
+
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
+			Fleet:      &fleet,
+		}
+		suite.mockExecutor.EXPECT().
+			Execute(gomock.Any(), planet.Id, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		resolver := generateDummyResolver()
+		_, err := AdvanceSimulationUntil(t.Context(), suite.mockExecutor, planet.Id, t2, resolver)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
 	t.Run("stops calling resolver when it returns PlanetUpdated", func(t *testing.T) {
 		suite := setupSimulationStepTestSuite(t)
 
@@ -260,6 +281,27 @@ func TestUnit_AdvanceSimulationForUniverseUntil(t *testing.T) {
 		result := models.SimulationStepResult{
 			Resolution: models.FleetCreated,
 			Planet:     &planet,
+			Fleet:      &fleet,
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), universe, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		err := AdvanceSimulationForUniverseUntil(t.Context(), suite.mockExecutor, universe, t2)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
+	t.Run("returns error when resolver returns FleetCancelled", func(t *testing.T) {
+		suite := setupSimulationStepTestSuite(t)
+
+		universe := uuid.New()
+		planet := generateSamplePlanet()
+		fleet := generateSampleFleet(planet)
+
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
 			Fleet:      &fleet,
 		}
 		suite.mockExecutor.EXPECT().
@@ -440,6 +482,27 @@ func TestUnit_AdvanceSimulationForDeleteUntil(t *testing.T) {
 		require.NoError(t, err, "Actual err: %v", err)
 
 		assert.Equal(t, result2, result)
+	})
+
+	t.Run("returns error when resolver returns FleetCancelled", func(t *testing.T) {
+		suite := setupSimulationStepTestSuite(t)
+
+		planet := generateSamplePlanet()
+		fleet := generateSampleFleet(planet)
+
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
+			Fleet:      &fleet,
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteForDelete(gomock.Any(), planet.Id, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		resolver := generateDummyResolver()
+		_, err := AdvanceSimulationForDeleteUntil(t.Context(), suite.mockExecutor, planet.Id, t2, resolver)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
 	})
 
 	t.Run("stops calling resolver when it returns PlanetDeleted", func(t *testing.T) {

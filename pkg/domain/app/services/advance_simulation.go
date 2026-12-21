@@ -35,6 +35,8 @@ func AdvanceSimulationUntil(
 		switch result.Resolution {
 		case models.FleetEventResolved, models.FleetDeleted:
 			continue
+		case models.FleetCancelled:
+			return models.SimulationStepResult{}, domainerrors.ErrInvalidSimulationStepResult
 		default:
 			return result, nil
 		}
@@ -104,6 +106,8 @@ func AdvanceSimulationForDeleteUntil(
 		switch result.Resolution {
 		case models.FleetEventResolved, models.FleetDeleted:
 			continue
+		case models.FleetCancelled:
+			return models.SimulationStepResult{}, domainerrors.ErrInvalidSimulationStepResult
 		default:
 			return result, nil
 		}

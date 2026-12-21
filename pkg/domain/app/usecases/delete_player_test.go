@@ -27,7 +27,6 @@ type deletePlayerTestSuite struct {
 type PlayerDeleterMock func(context.Context, uuid.UUID, drivenports.PlayerDeleter) error
 
 func TestUnit_DeletePlayer_Delete(t *testing.T) {
-
 	t.Run("calls executor with universe and timestamp", func(t *testing.T) {
 		suite := setupDeletePlayerTestSuite(t)
 		player := models.Player{
@@ -166,6 +165,36 @@ func TestUnit_DeletePlayer_Delete(t *testing.T) {
 		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
 		result := models.SimulationStepResult{
 			Resolution: models.FleetCreated,
+			Fleet: &models.Fleet{
+				Id: uuid.New(),
+			},
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), player.Universe, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		err := suite.usecase.Delete(t.Context(), player.Id)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
+	t.Run("returns error when executor indicates that a fleet has been cancelled", func(t *testing.T) {
+		suite := setupDeletePlayerTestSuite(t)
+		player := models.Player{
+			Id:       uuid.New(),
+			ApiUser:  uuid.New(),
+			Universe: uuid.New(),
+			Name:     "my-player",
+		}
+
+		suite.mockUniverseRepo.EXPECT().
+			GetByPlayerId(gomock.Any(), player.Id).
+			Times(1).
+			Return(player.Universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
 			Fleet: &models.Fleet{
 				Id: uuid.New(),
 			},

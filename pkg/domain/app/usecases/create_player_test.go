@@ -226,6 +226,33 @@ func TestUnit_CreatePlayer_Create(t *testing.T) {
 		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
 	})
 
+	t.Run("returns error when executor indicates that a fleet has been cancelled", func(t *testing.T) {
+		suite := setupCreatePlayerTestSuite(t)
+
+		universe := generateTestUniverse()
+		request := generateTestPlayerRequest(universe)
+
+		suite.mockUniverseRepo.EXPECT().
+			Get(gomock.Any(), request.Universe).
+			Times(1).
+			Return(universe, nil)
+		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
+		result := models.SimulationStepResult{
+			Resolution: models.FleetCancelled,
+			Fleet: &models.Fleet{
+				Id: uuid.New(),
+			},
+		}
+		suite.mockExecutor.EXPECT().
+			ExecuteFleetForUniverse(gomock.Any(), universe.Id, t2, gomock.Any()).
+			Times(1).
+			Return(result, nil)
+
+		_, err := suite.usecase.Create(t.Context(), request)
+
+		assert.ErrorIs(t, err, domainerrors.ErrInvalidSimulationStepResult, "Actual err: %v", err)
+	})
+
 	t.Run("returns error when repository fails", func(t *testing.T) {
 		suite := setupCreatePlayerTestSuite(t)
 
