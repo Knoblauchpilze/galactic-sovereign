@@ -333,6 +333,45 @@ func TestIT_PlayerDeleter_Concurrency(t *testing.T) {
 		assertPlanetDoesNotExist(t, conn, player.Homeworld)
 		assertPlanetIsNotHomeworld(t, conn, player.Homeworld)
 	})
+
+	t.Run("allows deletion of a player in another universe while a deletion is held", func(t *testing.T) {
+		adapter, conn := newTestPlayerDeleter(t)
+		player1, universe1 := insertTestPlayerInUniverse(t, conn)
+		player2, universe2 := insertTestPlayerInUniverse(t, conn)
+		require.NotEqual(t, universe1.Id, universe2.Id)
+
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+
+		gate := newExecutionGate(t)
+		firstCallback := func(_ models.Player, _ []models.PlayerFleetImpact) error {
+			gate.enterOnce.Do(func() { close(gate.entered) })
+			<-gate.released
+			return nil
+		}
+		delete1 := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return models.SimulationStepResult{}, adapter.Delete(ctx, player1.Id, firstCallback)
+		})
+		delete1.run()
+
+		require.True(t, gate.waitUntilEntered(5*time.Second), "first deletion did not reach its callback")
+
+		delete2 := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return models.SimulationStepResult{}, adapter.Delete(ctx, player2.Id, dummyDelete)
+		})
+		delete2.run()
+		delete2.assertReturnWithNoError(t, 5*time.Second)
+
+		assertPlayerDoesNotExist(t, conn, player2.Id)
+		assertPlanetDoesNotExist(t, conn, player2.Homeworld)
+		assertPlayerExists(t, conn, player1.Id)
+		assertPlanetExists(t, conn, player1.Homeworld)
+
+		gate.open()
+		delete1.assertReturnWithNoError(t, 5*time.Second)
+		assertPlayerDoesNotExist(t, conn, player1.Id)
+		assertPlanetDoesNotExist(t, conn, player1.Homeworld)
+	})
 }
 
 func newTestPlayerDeleter(t *testing.T) (*PlayerDeleter, database.Connection) {

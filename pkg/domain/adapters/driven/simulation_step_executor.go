@@ -32,8 +32,8 @@ SELECT
 	p.id
 FROM
 	universe AS u
-	LEFT JOIN player AS pl ON pl.universe = u.id
-	LEFT JOIN planet AS p ON p.player = pl.id
+	INNER JOIN player AS pl ON pl.universe = u.id
+	INNER JOIN planet AS p ON p.player = pl.id
 WHERE
 	p.id = $1
 FOR NO KEY UPDATE OF u`

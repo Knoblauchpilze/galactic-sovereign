@@ -21,6 +21,16 @@ WHERE
 	id = $1
 FOR UPDATE`
 
+	lockPlayerUniverseForUpdateQuery = `
+SELECT
+	p.id
+FROM
+	universe AS u
+	INNER JOIN player AS p ON p.universe = u.id
+WHERE
+	p.id = $1
+FOR NO KEY UPDATE OF u`
+
 	listFleetImpactQuery = `
 SELECT
 	f.id AS fleet_id,
@@ -57,6 +67,11 @@ func (m *PlayerDeleter) Delete(
 	}
 	defer tx.Close(ctx)
 
+	err = lockPlayerUniverseForUpdate(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+
 	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlayerForUpdateQuery, id)
 	if err != nil {
 		return parseDbError(err)
@@ -86,4 +101,16 @@ func (m *PlayerDeleter) Delete(
 	}
 
 	return deletePlayerAndDetails(ctx, tx, player)
+}
+
+func lockPlayerUniverseForUpdate(ctx context.Context, tx database.Transaction, player uuid.UUID) error {
+	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlayerUniverseForUpdateQuery, player)
+	if err != nil {
+		return parseDbError(err)
+	}
+	if actual != player {
+		return domainerrors.ErrNotFound
+	}
+
+	return nil
 }
