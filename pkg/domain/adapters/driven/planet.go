@@ -8,18 +8,6 @@ import (
 	domainerrors "github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models/errors"
 )
 
-const (
-	lockPlanetForUpdateQuery = `
-SELECT
-	id
-FROM
-	planet
-WHERE
-	id = $1
-FOR UPDATE
-`
-)
-
 func saveAndReloadPlanet(
 	ctx context.Context,
 	tx database.Transaction,

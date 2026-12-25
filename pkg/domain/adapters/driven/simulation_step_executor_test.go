@@ -2420,7 +2420,7 @@ func TestIT_SimulationStepExecutor_ExecuteFleetForUniverse_FleetBehavior(t *test
 		}
 
 		_, err := adapter.ExecuteFleetForUniverse(t.Context(), uuid.New(), t2, simulate)
-		assert.ErrorIs(t, err, domainerrors.ErrNoFleetEvent, "Actual err: %v", err)
+		assert.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
 
 		assert.Zero(t, called)
 	})
@@ -3055,7 +3055,7 @@ func TestIT_SimulationStepExecutor_ExecuteForDelete_PlanetBehavior(t *testing.T)
 }
 
 func TestIT_SimulationStepExecutor_FleetConcurrency(t *testing.T) {
-	// Both test blocks have the same tests. Modifying one or adding/deleting one in
+	// Each test block has the same tests. Modifying one or adding/deleting one in
 	// one block is likely to also be worth porting in the other block.
 	t.Run("Execute", func(t *testing.T) {
 		t.Run("resolves competing due fleet event once and proceeds with committed state", func(t *testing.T) {
@@ -3374,6 +3374,62 @@ func TestIT_SimulationStepExecutor_FleetConcurrency(t *testing.T) {
 			planetBFromDb := loadPlanetFromDb(t, conn, planetB.Id)
 			assert.Equal(t, planetB, planetBFromDb)
 		})
+
+		t.Run("resolves a fleet event created while waiting", func(t *testing.T) {
+			adapter, conn := newTestSimulationStepExecutor(t)
+
+			planetA, planetB, _ := insertTwoTestPlanets(t, conn)
+			fleet := generateSampleFleet(planetA)
+			afterArrival := fleet.Schedule.ArrivalAt.Add(time.Minute)
+
+			gate := newExecutionGate(t)
+			createFleet := gate.createGatedResolver(generateFleetCreator(fleet))
+			creation := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.Execute(t.Context(), planetA.Id, planetA.UpdatedAt, createFleet)
+			})
+			creation.run()
+
+			require.True(t, gate.waitUntilEntered(5*time.Second), "fleet creation did not reach its simulator")
+
+			waitingEntered := make(chan struct{})
+			var selectedFleet uuid.UUID
+			var selectedTimestamp time.Time
+			resolveFleet := generateReturningFleetResolver()
+			simulateWaiting := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+				close(waitingEntered)
+				if step.NextFleetEvent == nil {
+					return models.SimulationStepResult{}, errors.New("expected the newly created fleet event")
+				}
+				selectedFleet = step.NextFleetEvent.Fleet.Id
+				selectedTimestamp = step.NextFleetEvent.Timestamp
+				return resolveFleet(step)
+			}
+			waiting := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.Execute(t.Context(), planetB.Id, afterArrival, simulateWaiting)
+			})
+			waiting.run()
+
+			select {
+			case <-waitingEntered:
+				t.Fatal("waiting execution reached its simulator before fleet creation committed")
+			case <-waiting.done:
+				t.Fatalf("waiting execution completed before fleet creation committed: %v", waiting.err)
+			case <-time.After(100 * time.Millisecond):
+			}
+
+			gate.open()
+			creation.assertReturnWithNoError(t, 5*time.Second)
+			waiting.assertReturnWithNoError(t, 5*time.Second)
+
+			assert.Equal(t, fleet.Id, selectedFleet)
+			assert.Equal(t, fleet.Schedule.ArrivalAt, selectedTimestamp)
+			expectedFleet := fleet
+			expectedFleet.Version++
+			expectedFleet.Schedule.Status = models.StatusReturning
+			actualFleet := loadFleetFromDb(t, conn, fleet.Id)
+			assert.Equal(t, expectedFleet, actualFleet)
+			assertFleetEventExists(t, conn, fleet.Id, fleet.Schedule.ReturnAt)
+		})
 	})
 
 	t.Run("ExecuteForDelete", func(t *testing.T) {
@@ -3626,6 +3682,62 @@ func TestIT_SimulationStepExecutor_FleetConcurrency(t *testing.T) {
 			assertPlanetDoesNotExist(t, conn, planetA.Id)
 			planetBFromDb := loadPlanetFromDb(t, conn, planetB.Id)
 			assert.Equal(t, planetB, planetBFromDb)
+		})
+
+		t.Run("resolves a fleet event created while waiting", func(t *testing.T) {
+			adapter, conn := newTestSimulationStepExecutor(t)
+
+			planetA, planetB, _ := insertTwoTestPlanets(t, conn)
+			fleet := generateSampleFleet(planetA)
+			afterArrival := fleet.Schedule.ArrivalAt.Add(time.Minute)
+
+			gate := newExecutionGate(t)
+			createFleet := gate.createGatedResolver(generateFleetCreator(fleet))
+			creation := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.Execute(t.Context(), planetA.Id, planetA.UpdatedAt, createFleet)
+			})
+			creation.run()
+
+			require.True(t, gate.waitUntilEntered(5*time.Second), "fleet creation did not reach its simulator")
+
+			waitingEntered := make(chan struct{})
+			var selectedFleet uuid.UUID
+			var selectedTimestamp time.Time
+			resolveFleet := generateReturningFleetResolver()
+			simulateWaiting := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+				close(waitingEntered)
+				if step.NextFleetEvent == nil {
+					return models.SimulationStepResult{}, errors.New("expected the newly created fleet event")
+				}
+				selectedFleet = step.NextFleetEvent.Fleet.Id
+				selectedTimestamp = step.NextFleetEvent.Timestamp
+				return resolveFleet(step)
+			}
+			waiting := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.ExecuteForDelete(t.Context(), planetB.Id, afterArrival, simulateWaiting)
+			})
+			waiting.run()
+
+			select {
+			case <-waitingEntered:
+				t.Fatal("waiting execution reached its simulator before fleet creation committed")
+			case <-waiting.done:
+				t.Fatalf("waiting execution completed before fleet creation committed: %v", waiting.err)
+			case <-time.After(100 * time.Millisecond):
+			}
+
+			gate.open()
+			creation.assertReturnWithNoError(t, 5*time.Second)
+			waiting.assertReturnWithNoError(t, 5*time.Second)
+
+			assert.Equal(t, fleet.Id, selectedFleet)
+			assert.Equal(t, fleet.Schedule.ArrivalAt, selectedTimestamp)
+			expectedFleet := fleet
+			expectedFleet.Version++
+			expectedFleet.Schedule.Status = models.StatusReturning
+			actualFleet := loadFleetFromDb(t, conn, fleet.Id)
+			assert.Equal(t, expectedFleet, actualFleet)
+			assertFleetEventExists(t, conn, fleet.Id, fleet.Schedule.ReturnAt)
 		})
 	})
 
@@ -3894,11 +4006,67 @@ func TestIT_SimulationStepExecutor_FleetConcurrency(t *testing.T) {
 			expectedPlanetB.Version++
 			assert.Equal(t, expectedPlanetB, planetBFromDb)
 		})
+
+		t.Run("resolves a fleet event created while waiting", func(t *testing.T) {
+			adapter, conn := newTestSimulationStepExecutor(t)
+
+			planetA, _, universe := insertTwoTestPlanets(t, conn)
+			fleet := generateSampleFleet(planetA)
+			afterArrival := fleet.Schedule.ArrivalAt.Add(time.Minute)
+
+			gate := newExecutionGate(t)
+			createFleet := gate.createGatedResolver(generateFleetCreator(fleet))
+			creation := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.Execute(t.Context(), planetA.Id, planetA.UpdatedAt, createFleet)
+			})
+			creation.run()
+
+			require.True(t, gate.waitUntilEntered(5*time.Second), "fleet creation did not reach its simulator")
+
+			waitingEntered := make(chan struct{})
+			var selectedFleet uuid.UUID
+			var selectedTimestamp time.Time
+			resolveFleet := generateReturningFleetResolver()
+			simulateWaiting := func(step models.SimulationStep) (models.SimulationStepResult, error) {
+				close(waitingEntered)
+				if step.NextFleetEvent == nil {
+					return models.SimulationStepResult{}, errors.New("expected the newly created fleet event")
+				}
+				selectedFleet = step.NextFleetEvent.Fleet.Id
+				selectedTimestamp = step.NextFleetEvent.Timestamp
+				return resolveFleet(step)
+			}
+			waiting := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+				return adapter.ExecuteFleetForUniverse(t.Context(), universe, afterArrival, simulateWaiting)
+			})
+			waiting.run()
+
+			select {
+			case <-waitingEntered:
+				t.Fatal("waiting execution reached its simulator before fleet creation committed")
+			case <-waiting.done:
+				t.Fatalf("waiting execution completed before fleet creation committed: %v", waiting.err)
+			case <-time.After(100 * time.Millisecond):
+			}
+
+			gate.open()
+			creation.assertReturnWithNoError(t, 5*time.Second)
+			waiting.assertReturnWithNoError(t, 5*time.Second)
+
+			assert.Equal(t, fleet.Id, selectedFleet)
+			assert.Equal(t, fleet.Schedule.ArrivalAt, selectedTimestamp)
+			expectedFleet := fleet
+			expectedFleet.Version++
+			expectedFleet.Schedule.Status = models.StatusReturning
+			actualFleet := loadFleetFromDb(t, conn, fleet.Id)
+			assert.Equal(t, expectedFleet, actualFleet)
+			assertFleetEventExists(t, conn, fleet.Id, fleet.Schedule.ReturnAt)
+		})
 	})
 }
 
 func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
-	t.Run("allows deletion of another planet while an execution holds a different planet", func(t *testing.T) {
+	t.Run("serializes deletion of another planet while an execution holds the universe", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
 		planetA, planetB, _ := insertTwoTestPlanets(t, conn)
@@ -3912,28 +4080,40 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		require.True(t, gateA.waitUntilEntered(5*time.Second), "execution of planet A did not reach its simulator")
 
-		simulateDeletionB := func(_ models.SimulationStep) (models.SimulationStepResult, error) {
+		gateB := newExecutionGate(t)
+		simulateDeletionB := gateB.createGatedResolver(func(_ models.SimulationStep) (models.SimulationStepResult, error) {
 			return models.SimulationStepResult{Resolution: models.PlanetDeleted}, nil
-		}
+		})
 		deleteB := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
 			return adapter.ExecuteForDelete(t.Context(), planetB.Id, planetB.UpdatedAt, simulateDeletionB)
 		})
 		deleteB.run()
-		deleteB.assertReturnWithNoError(t, 5*time.Second)
 
-		assertPlanetDoesNotExist(t, conn, planetB.Id)
+		select {
+		case <-gateB.entered:
+			t.Fatal("deletion of planet B reached its simulator while execution held the universe")
+		case <-deleteB.done:
+			t.Fatalf("deletion of planet B completed while execution held the universe: %v", deleteB.err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		assertPlanetExists(t, conn, planetB.Id)
 		assertPlanetVersion(t, conn, planetA.Id, planetA.Version)
 
 		gateA.open()
 		executeA.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gateB.waitUntilEntered(5*time.Second), "deletion of planet B did not reach its simulator")
+		gateB.open()
+		deleteB.assertReturnWithNoError(t, 5*time.Second)
 
 		expectedPlanetA := planetA
 		expectedPlanetA.Version++
 		actualPlanetA := loadPlanetFromDb(t, conn, planetA.Id)
 		assert.Equal(t, expectedPlanetA, actualPlanetA)
+		assertPlanetDoesNotExist(t, conn, planetB.Id)
 	})
 
-	t.Run("allows execution of another planet while a planet deletion holds a different planet", func(t *testing.T) {
+	t.Run("serializes execution of another planet while a deletion holds the universe", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
 		planetA, planetB, _ := insertTwoTestPlanets(t, conn)
@@ -3949,28 +4129,40 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		require.True(t, gateA.waitUntilEntered(5*time.Second), "deletion of planet A did not reach its simulator")
 
-		simulatePlanetB := generatePlanetSimulator(func(p *models.Planet) { p.Version++ })
+		gateB := newExecutionGate(t)
+		simulatePlanetB := gateB.createGatedResolver(generatePlanetSimulator(func(p *models.Planet) { p.Version++ }))
 		executeB := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
 			return adapter.Execute(t.Context(), planetB.Id, planetB.UpdatedAt, simulatePlanetB)
 		})
 		executeB.run()
-		executeB.assertReturnWithNoError(t, 5*time.Second)
+
+		select {
+		case <-gateB.entered:
+			t.Fatal("execution of planet B reached its simulator while deletion held the universe")
+		case <-executeB.done:
+			t.Fatalf("execution of planet B completed while deletion held the universe: %v", executeB.err)
+		case <-time.After(100 * time.Millisecond):
+		}
 
 		assertPlanetExists(t, conn, planetA.Id)
 		assertPlanetVersion(t, conn, planetA.Id, planetA.Version)
+		assertPlanetVersion(t, conn, planetB.Id, planetB.Version)
+
+		gateA.open()
+		deleteA.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gateB.waitUntilEntered(5*time.Second), "execution of planet B did not reach its simulator")
+		gateB.open()
+		executeB.assertReturnWithNoError(t, 5*time.Second)
 
 		expectedPlanetB := planetB
 		expectedPlanetB.Version++
 		actualPlanetB := loadPlanetFromDb(t, conn, planetB.Id)
 		assert.Equal(t, expectedPlanetB, actualPlanetB)
 
-		gateA.open()
-		deleteA.assertReturnWithNoError(t, 5*time.Second)
-
 		assertPlanetDoesNotExist(t, conn, planetA.Id)
 	})
 
-	t.Run("allows execution of another planet while an execution holds a different planet", func(t *testing.T) {
+	t.Run("serializes execution of another planet while an execution holds the universe", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
 		planetA, planetB, _ := insertTwoTestPlanets(t, conn)
@@ -3984,22 +4176,34 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		require.True(t, gateA.waitUntilEntered(5*time.Second), "execution of planet A did not reach its simulator")
 
-		simulatePlanetB := generatePlanetSimulator(func(p *models.Planet) { p.Version++ })
+		gateB := newExecutionGate(t)
+		simulatePlanetB := gateB.createGatedResolver(generatePlanetSimulator(func(p *models.Planet) { p.Version++ }))
 		executeB := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
 			return adapter.Execute(t.Context(), planetB.Id, planetB.UpdatedAt, simulatePlanetB)
 		})
 		executeB.run()
-		executeB.assertReturnWithNoError(t, 5*time.Second)
+
+		select {
+		case <-gateB.entered:
+			t.Fatal("execution of planet B reached its simulator while execution held the universe")
+		case <-executeB.done:
+			t.Fatalf("execution of planet B completed while execution held the universe: %v", executeB.err)
+		case <-time.After(100 * time.Millisecond):
+		}
 
 		assertPlanetVersion(t, conn, planetA.Id, planetA.Version)
+		assertPlanetVersion(t, conn, planetB.Id, planetB.Version)
+
+		gateA.open()
+		executeA.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gateB.waitUntilEntered(5*time.Second), "execution of planet B did not reach its simulator")
+		gateB.open()
+		executeB.assertReturnWithNoError(t, 5*time.Second)
 
 		expectedPlanetB := planetB
 		expectedPlanetB.Version++
 		actualPlanetB := loadPlanetFromDb(t, conn, planetB.Id)
 		assert.Equal(t, expectedPlanetB, actualPlanetB)
-
-		gateA.open()
-		executeA.assertReturnWithNoError(t, 5*time.Second)
 
 		expectedPlanetA := planetA
 		expectedPlanetA.Version++
@@ -4007,7 +4211,7 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		assert.Equal(t, expectedPlanetA, actualPlanetA)
 	})
 
-	t.Run("allows deletion of another planet while a deletion holds a different planet", func(t *testing.T) {
+	t.Run("serializes deletion of another planet while a deletion holds the universe", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
 
 		planetA, planetB, _ := insertTwoTestPlanets(t, conn)
@@ -4023,23 +4227,34 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		require.True(t, gateA.waitUntilEntered(5*time.Second), "deletion of planet A did not reach its simulator")
 
-		simulateDeletionB := func(_ models.SimulationStep) (models.SimulationStepResult, error) {
+		gateB := newExecutionGate(t)
+		simulateDeletionB := gateB.createGatedResolver(func(_ models.SimulationStep) (models.SimulationStepResult, error) {
 			return models.SimulationStepResult{Resolution: models.PlanetDeleted}, nil
-		}
+		})
 		deleteB := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
 			return adapter.ExecuteForDelete(t.Context(), planetB.Id, planetB.UpdatedAt, simulateDeletionB)
 		})
 		deleteB.run()
-		deleteB.assertReturnWithNoError(t, 5*time.Second)
 
-		assertPlanetDoesNotExist(t, conn, planetB.Id)
+		select {
+		case <-gateB.entered:
+			t.Fatal("deletion of planet B reached its simulator while deletion held the universe")
+		case <-deleteB.done:
+			t.Fatalf("deletion of planet B completed while deletion held the universe: %v", deleteB.err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		assertPlanetExists(t, conn, planetB.Id)
 		assertPlanetExists(t, conn, planetA.Id)
-		assertPlanetVersion(t, conn, planetA.Id, planetA.Version)
 
 		gateA.open()
 		deleteA.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gateB.waitUntilEntered(5*time.Second), "deletion of planet B did not reach its simulator")
+		gateB.open()
+		deleteB.assertReturnWithNoError(t, 5*time.Second)
 
 		assertPlanetDoesNotExist(t, conn, planetA.Id)
+		assertPlanetDoesNotExist(t, conn, planetB.Id)
 	})
 
 	t.Run("serializes concurrent executions on the same planet", func(t *testing.T) {
@@ -4069,7 +4284,8 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		var sawVersion int
 		var sawResource float64
-		simulateUpdate2 := gate1.createGatedResolver(
+		gate2 := newExecutionGate(t)
+		simulateUpdate2 := gate2.createGatedResolver(
 			func(step models.SimulationStep) (models.SimulationStepResult, error) {
 				sawVersion = step.Planet.Version
 				sawResource = step.Planet.Resources[0].Amount
@@ -4088,8 +4304,18 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		})
 		simulate2.run()
 
+		select {
+		case <-gate2.entered:
+			t.Fatal("second update reached its simulator while the first was held")
+		case <-simulate2.done:
+			t.Fatalf("second update completed while the first was held: %v", simulate2.err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
 		gate1.open()
 		simulate1.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gate2.waitUntilEntered(5*time.Second), "second update did not reach its simulator")
+		gate2.open()
 		simulate2.assertReturnWithNoError(t, 5*time.Second)
 
 		assert.Equal(t, planet.Version+1, sawVersion)
@@ -4128,7 +4354,8 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		var sawVersion int
 		var sawCount int
 		createFleetB := generateFleetCreator(fleetB)
-		simulateDispatch2 := gate1.createGatedResolver(
+		gate2 := newExecutionGate(t)
+		simulateDispatch2 := gate2.createGatedResolver(
 			func(step models.SimulationStep) (models.SimulationStepResult, error) {
 				sawVersion = step.Planet.Version
 				sawCount = step.Planet.Ships[0].Count
@@ -4142,8 +4369,18 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		})
 		simulate2.run()
 
+		select {
+		case <-gate2.entered:
+			t.Fatal("second dispatch reached its simulator while the first was held")
+		case <-simulate2.done:
+			t.Fatalf("second dispatch completed while the first was held: %v", simulate2.err)
+		case <-time.After(100 * time.Millisecond):
+		}
+
 		gate1.open()
 		simulate1.assertReturnWithNoError(t, 5*time.Second)
+		require.True(t, gate2.waitUntilEntered(5*time.Second), "second dispatch did not reach its simulator")
+		gate2.open()
 		simulate2.assertReturnWithNoError(t, 5*time.Second)
 
 		assert.Equal(t, planet.Version+1, sawVersion)
@@ -4200,39 +4437,6 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 
 		err := deleteSecond.waitForReturn(t, 5*time.Second)
 		assert.ErrorIs(t, err, domainerrors.ErrNotFound, "Actual err: %v", err)
-
-		assertPlanetDoesNotExist(t, conn, planet.Id)
-	})
-
-	t.Run("blocks deletion of a planet while another deletion holds it", func(t *testing.T) {
-		adapter, conn := newTestSimulationStepExecutor(t)
-
-		planet, _, _ := insertTestPlanetForPlayer(t, conn)
-
-		gate := newExecutionGate(t)
-		simulateFirstDeletion := gate.createGatedResolver(func(_ models.SimulationStep) (models.SimulationStepResult, error) {
-			return models.SimulationStepResult{Resolution: models.PlanetDeleted}, nil
-		})
-		deleteFirst := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
-			return adapter.ExecuteForDelete(t.Context(), planet.Id, planet.UpdatedAt, simulateFirstDeletion)
-		})
-		deleteFirst.run()
-
-		require.True(t, gate.waitUntilEntered(5*time.Second), "first deletion did not reach its simulator")
-
-		simulateSecondDeletion := func(_ models.SimulationStep) (models.SimulationStepResult, error) {
-			t.Error("second deletion resolver should not be called while the planet is held")
-			return models.SimulationStepResult{Resolution: models.PlanetDeleted}, nil
-		}
-		blockingCtx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		defer cancel()
-		_, err := adapter.ExecuteForDelete(blockingCtx, planet.Id, planet.UpdatedAt, simulateSecondDeletion)
-		require.ErrorIs(t, err, context.DeadlineExceeded, "Actual err: %v", err)
-
-		assertPlanetExists(t, conn, planet.Id)
-
-		gate.open()
-		deleteFirst.assertReturnWithNoError(t, 5*time.Second)
 
 		assertPlanetDoesNotExist(t, conn, planet.Id)
 	})
@@ -4455,144 +4659,46 @@ func TestIT_SimulationStepExecutor_PlanetConcurrency(t *testing.T) {
 		assertFleetEventDoesNotExist(t, conn, fleet.Id)
 	})
 
-	t.Run("rolls back dispatch when destination deletion holds the planet first", func(t *testing.T) {
+	t.Run("waits for a planet execution before reporting no fleet event", func(t *testing.T) {
 		adapter, conn := newTestSimulationStepExecutor(t)
-		planetA, planetB, _ := insertTwoTestPlanets(t, conn)
-		addPlanetShip(t, conn, &planetA)
-		addPlanetResource(t, conn, &planetA)
 
-		fleet := generateSampleFleet(planetA)
-		fleet.Mission = models.MissionTransport
-		fleet.Destination.Target = &planetB.Id
-		fleet.Destination.Coordinate = planetB.Coordinate
-
-		executionCtx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		defer cancel()
+		planet, _, universe := insertTestPlanetForPlayer(t, conn)
 
 		gate := newExecutionGate(t)
-		simulateDeletion := gate.createGatedResolver(
-			func(_ models.SimulationStep) (models.SimulationStepResult, error) {
-				return models.SimulationStepResult{Resolution: models.PlanetDeleted}, nil
-			},
-		)
-		deletion := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
-			return adapter.ExecuteForDelete(executionCtx, planetB.Id, planetA.UpdatedAt, simulateDeletion)
+		simulatePlanet := gate.createGatedResolver(generatePlanetSimulator(func(p *models.Planet) {
+			p.Version++
+		}))
+		executeHelper := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return adapter.Execute(t.Context(), planet.Id, planet.UpdatedAt, simulatePlanet)
 		})
-		deletion.run()
+		executeHelper.run()
 
-		require.True(t, gate.waitUntilEntered(5*time.Second), "deletion did not reach its simulator")
+		require.True(t, gate.waitUntilEntered(5*time.Second), "planet execution did not reach its simulator")
 
-		dispatchEntered := make(chan struct{})
-		createFleet := generateFleetCreator(fleet)
-		simulateDispatch := func(step models.SimulationStep) (models.SimulationStepResult, error) {
-			step.Planet.Ships[0].Count--
-			step.Planet.Resources[0].Amount++
-			close(dispatchEntered)
-			return createFleet(step)
+		rejectExecution := func(_ models.SimulationStep) (models.SimulationStepResult, error) {
+			t.Error("universe execution should not invoke its resolver without a fleet event")
+			return models.SimulationStepResult{}, nil
 		}
-		dispatch := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
-			return adapter.Execute(executionCtx, planetA.Id, planetA.UpdatedAt, simulateDispatch)
+		waitingHelper := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
+			return adapter.ExecuteFleetForUniverse(t.Context(), universe.Id, planet.UpdatedAt, rejectExecution)
 		})
-		dispatch.run()
+		waitingHelper.run()
 
-		// Dispatch can reach its resolver while deletion holds the destination.
-		// Watch done here to report an early exit without waiting for the timeout.
 		select {
-		case <-dispatchEntered:
-		case <-dispatch.done:
-			t.Fatal("dispatch completed without reaching its simulator")
-		case <-time.After(5 * time.Second):
-			t.Fatal("dispatch did not reach its simulator while deletion held the destination")
-		}
-
-		// After the resolver runs, persistence must wait for destination deletion.
-		// This short observation checks non-completion, not that SQL has reached the lock.
-		select {
-		case <-dispatch.done:
-			t.Fatal("dispatch completed while deletion held the destination planet")
+		case <-waitingHelper.done:
+			t.Fatalf("universe execution returned while planet execution held the universe: %v", waitingHelper.err)
 		case <-time.After(100 * time.Millisecond):
 		}
 
-		actualPlanetA := loadPlanetFromDb(t, conn, planetA.Id)
-		assert.Equal(t, planetA, actualPlanetA)
-		assertPlanetExists(t, conn, planetB.Id)
-
 		gate.open()
-		deletion.assertReturnWithNoError(t, 5*time.Second)
+		executeHelper.assertReturnWithNoError(t, 5*time.Second)
+		err := waitingHelper.waitForReturn(t, 5*time.Second)
+		assert.ErrorIs(t, err, domainerrors.ErrNoFleetEvent, "Actual err: %v", err)
 
-		err := dispatch.waitForReturn(t, 5*time.Second)
-		assert.ErrorIs(t, err, domainerrors.ErrFleetDestinationInvalid, "Actual err: %v", err)
-
-		actualPlanetA = loadPlanetFromDb(t, conn, planetA.Id)
-		assert.Equal(t, planetA, actualPlanetA)
-		assertPlanetDoesNotExist(t, conn, planetB.Id)
-		assertFleetDoesNotExist(t, conn, fleet.Id)
-		assertFleetEventDoesNotExist(t, conn, fleet.Id)
-	})
-
-	t.Run("allows concurrent reciprocal fleet dispatches", func(t *testing.T) {
-		adapter, conn := newTestSimulationStepExecutor(t)
-
-		planetA, _, _ := insertTestPlanetForPlayer(t, conn, addPlanetShip)
-		planetB := insertTestPlanet(t, conn, planetA.Player, addPlanetShip)
-
-		fleetA := generateSampleFleet(planetA)
-		fleetA.Mission = models.MissionTransport
-		fleetA.Destination.Target = &planetB.Id
-		fleetA.Destination.Coordinate = planetB.Coordinate
-		fleetA.Ships = []models.FleetShip{{Ship: lightFighterId, Count: 1}}
-
-		fleetB := generateSampleFleet(planetB)
-		fleetB.Mission = models.MissionTransport
-		fleetB.Destination.Target = &planetA.Id
-		fleetB.Destination.Coordinate = planetA.Coordinate
-		fleetB.Ships = []models.FleetShip{{Ship: lightFighterId, Count: 1}}
-
-		gateA := newExecutionGate(t)
-		createFleetA := generateFleetCreator(fleetA)
-		simulateDispatchA := gateA.createGatedResolver(func(step models.SimulationStep) (models.SimulationStepResult, error) {
-			step.Planet.Ships[0].Count--
-			return createFleetA(step)
-		})
-		executeDispatchA := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
-			return adapter.Execute(t.Context(), planetA.Id, planetA.UpdatedAt, simulateDispatchA)
-		})
-		executeDispatchA.run()
-
-		gateB := newExecutionGate(t)
-		createFleetB := generateFleetCreator(fleetB)
-		simulateDispatchB := gateB.createGatedResolver(func(step models.SimulationStep) (models.SimulationStepResult, error) {
-			step.Planet.Ships[0].Count--
-			return createFleetB(step)
-		})
-		executeDispatchB := newAsyncExecutionHelper(func() (models.SimulationStepResult, error) {
-			return adapter.Execute(t.Context(), planetB.Id, planetB.UpdatedAt, simulateDispatchB)
-		})
-		executeDispatchB.run()
-
-		require.True(t, gateA.waitUntilEntered(5*time.Second), "dispatch from planet A did not reach its simulator")
-		require.True(t, gateB.waitUntilEntered(5*time.Second), "dispatch from planet B did not reach its simulator")
-
-		gateA.open()
-		gateB.open()
-		executeDispatchA.assertReturnWithNoError(t, 5*time.Second)
-		executeDispatchB.assertReturnWithNoError(t, 5*time.Second)
-
-		actualFleetA := loadFleetFromDb(t, conn, fleetA.Id)
-		assert.Equal(t, fleetA, actualFleetA)
-		assertFleetEventExists(t, conn, fleetA.Id, fleetA.Schedule.ArrivalAt)
-
-		actualFleetB := loadFleetFromDb(t, conn, fleetB.Id)
-		assert.Equal(t, fleetB, actualFleetB)
-		assertFleetEventExists(t, conn, fleetB.Id, fleetB.Schedule.ArrivalAt)
-
-		actualPlanetA := loadPlanetFromDb(t, conn, planetA.Id)
-		assert.Equal(t, planetA.Ships[0].Count-1, actualPlanetA.Ships[0].Count)
-		assertPlanetVersion(t, conn, planetA.Id, planetA.Version+1)
-
-		actualPlanetB := loadPlanetFromDb(t, conn, planetB.Id)
-		assert.Equal(t, planetB.Ships[0].Count-1, actualPlanetB.Ships[0].Count)
-		assertPlanetVersion(t, conn, planetB.Id, planetB.Version+1)
+		expectedPlanet := planet
+		expectedPlanet.Version++
+		actualPlanet := loadPlanetFromDb(t, conn, planet.Id)
+		assert.Equal(t, expectedPlanet, actualPlanet)
 	})
 }
 

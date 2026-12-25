@@ -13,7 +13,32 @@ import (
 )
 
 const (
-	lockFirstUnresolvedFleetEventForUpdateQuery = `
+	// https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS
+	// This variant allows to lock a planet and allow foreign key checks
+	// typically to insert a fleet while checking that the corresponding
+	// destination planet (which might be subject to another lock) still
+	// exists.
+	lockUniverseForUpdateQuery = `
+SELECT
+	id
+FROM
+	universe
+WHERE
+	id = $1
+FOR NO KEY UPDATE`
+
+	lockPlanetUniverseForUpdateQuery = `
+SELECT
+	p.id
+FROM
+	universe AS u
+	LEFT JOIN player AS pl ON pl.universe = u.id
+	LEFT JOIN planet AS p ON p.player = pl.id
+WHERE
+	p.id = $1
+FOR NO KEY UPDATE OF u`
+
+	getFirstUnresolvedFleetEventQuery = `
 WITH target_universe AS (
 	SELECT
 		pl.universe
@@ -38,10 +63,9 @@ WHERE
 ORDER BY
 	fe.next_event_at ASC,
 	fe.fleet ASC
-LIMIT 1
-FOR UPDATE OF fe`
+LIMIT 1`
 
-	lockFirstUnresolvedFleetEventByUniverseForUpdateQuery = `
+	getFirstUnresolvedFleetEventByUniverseQuery = `
 SELECT
 	fe.fleet,
 	fe.next_event_at,
@@ -57,23 +81,7 @@ WHERE
 ORDER BY
 	fe.next_event_at ASC,
 	fe.fleet ASC
-LIMIT 1
-FOR UPDATE OF fe`
-
-	// https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS
-	// This variant allows to lock a planet and allow foreign key checks
-	// typically to insert a fleet while checking that the corresponding
-	// destination planet (which might be subject to another lock) still
-	// exists.
-	lockPlanetForNoKeyUpdateQuery = `
-SELECT
-	id
-FROM
-	planet
-WHERE
-	id = $1
-FOR NO KEY UPDATE
-`
+LIMIT 1`
 )
 
 type SimulationStepExecutor struct {
@@ -104,6 +112,11 @@ func (s *SimulationStepExecutor) Execute(
 	}
 	defer tx.Close(ctx)
 
+	err = lockPlanetUniverseForUpdate(ctx, tx, planetId)
+	if err != nil {
+		return models.SimulationStepResult{}, err
+	}
+
 	fleetEvent, err := resolveNextFleetEvent(ctx, tx, timestamp, planetId)
 	if err != nil {
 		return models.SimulationStepResult{}, err
@@ -118,12 +131,12 @@ func (s *SimulationStepExecutor) Execute(
 	if event != nil {
 		simulationCtx = *newFleetStepContext(*event, simulate)
 	} else {
-		planet, err := loadAndLockForNoKeyUpdatePlanet(ctx, tx, planetId)
+		planet, err := loadPlanetAndDetails(ctx, tx, planetId)
 		if err != nil {
 			return models.SimulationStepResult{}, err
 		}
 
-		simulationCtx = *newPlanetStepContext(*planet, false, simulate)
+		simulationCtx = *newPlanetStepContext(planet, false, simulate)
 	}
 
 	result, err := simulationCtx.resolve(ctx, tx, timestamp)
@@ -150,6 +163,11 @@ func (s *SimulationStepExecutor) ExecuteFleetForUniverse(
 		return models.SimulationStepResult{}, err
 	}
 	defer tx.Close(ctx)
+
+	err = lockUniverseForUpdate(ctx, tx, universeId)
+	if err != nil {
+		return models.SimulationStepResult{}, err
+	}
 
 	fleetEvent, err := resolveNextFleetEventByUniverse(ctx, tx, timestamp, universeId)
 	if err != nil {
@@ -195,6 +213,11 @@ func (s *SimulationStepExecutor) ExecuteForDelete(
 	}
 	defer tx.Close(ctx)
 
+	err = lockPlanetUniverseForUpdate(ctx, tx, planetId)
+	if err != nil {
+		return models.SimulationStepResult{}, err
+	}
+
 	fleetEvent, err := resolveNextFleetEvent(ctx, tx, timestamp, planetId)
 	if err != nil {
 		return models.SimulationStepResult{}, err
@@ -209,12 +232,12 @@ func (s *SimulationStepExecutor) ExecuteForDelete(
 	if event != nil {
 		simulationCtx = *newFleetStepContext(*event, simulate)
 	} else {
-		planet, err := loadAndLockForUpdatePlanet(ctx, tx, planetId)
+		planet, err := loadPlanetAndDetails(ctx, tx, planetId)
 		if err != nil {
 			return models.SimulationStepResult{}, err
 		}
 
-		simulationCtx = *newPlanetStepContext(*planet, true, simulate)
+		simulationCtx = *newPlanetStepContext(planet, true, simulate)
 	}
 
 	result, err := simulationCtx.resolve(ctx, tx, timestamp)
@@ -239,7 +262,7 @@ func resolveNextFleetEvent(
 	maybeFleetEvent, err := db.QueryOneTx[fleetEvent](
 		ctx,
 		tx,
-		lockFirstUnresolvedFleetEventForUpdateQuery,
+		getFirstUnresolvedFleetEventQuery,
 		timestamp,
 		planetId,
 	)
@@ -262,7 +285,7 @@ func resolveNextFleetEventByUniverse(
 	maybeFleetEvent, err := db.QueryOneTx[fleetEvent](
 		ctx,
 		tx,
-		lockFirstUnresolvedFleetEventByUniverseForUpdateQuery,
+		getFirstUnresolvedFleetEventByUniverseQuery,
 		timestamp,
 		universeId,
 	)
@@ -293,10 +316,14 @@ func maybeLoadFleetEvent(ctx context.Context,
 	switch event.EventType.ToDomain() {
 	case models.ArrivalEvent:
 		if fleet.Destination.Target != nil {
-			planet, err = loadAndLockForNoKeyUpdatePlanet(ctx, tx, *fleet.Destination.Target)
+			var rawPlanet models.Planet
+			rawPlanet, err = loadPlanetAndDetails(ctx, tx, *fleet.Destination.Target)
+			planet = &rawPlanet
 		}
 	case models.ReturnEvent:
-		planet, err = loadAndLockForNoKeyUpdatePlanet(ctx, tx, fleet.Source)
+		var rawPlanet models.Planet
+		rawPlanet, err = loadPlanetAndDetails(ctx, tx, fleet.Source)
+		planet = &rawPlanet
 	default:
 		return nil, domainerrors.ErrUnsupportedFleetStatus
 	}
@@ -313,36 +340,26 @@ func maybeLoadFleetEvent(ctx context.Context,
 	return out, nil
 }
 
-func loadAndLockForNoKeyUpdatePlanet(ctx context.Context, tx database.Transaction, planetId uuid.UUID) (*models.Planet, error) {
-	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlanetForNoKeyUpdateQuery, planetId)
+func lockUniverseForUpdate(ctx context.Context, tx database.Transaction, universe uuid.UUID) error {
+	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockUniverseForUpdateQuery, universe)
 	if err != nil {
-		return nil, parseDbError(err)
+		return parseDbError(err)
 	}
-	if actual != planetId {
-		return nil, domainerrors.ErrNotFound
+	if actual != universe {
+		return domainerrors.ErrNotFound
 	}
 
-	planet, err := loadPlanetAndDetails(ctx, tx, planetId)
-	if err != nil {
-		return nil, err
-	}
-
-	return &planet, nil
+	return nil
 }
 
-func loadAndLockForUpdatePlanet(ctx context.Context, tx database.Transaction, planetId uuid.UUID) (*models.Planet, error) {
-	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlanetForUpdateQuery, planetId)
+func lockPlanetUniverseForUpdate(ctx context.Context, tx database.Transaction, planet uuid.UUID) error {
+	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlanetUniverseForUpdateQuery, planet)
 	if err != nil {
-		return nil, parseDbError(err)
+		return parseDbError(err)
 	}
-	if actual != planetId {
-		return nil, domainerrors.ErrNotFound
+	if actual != planet {
+		return domainerrors.ErrNotFound
 	}
 
-	planet, err := loadPlanetAndDetails(ctx, tx, planetId)
-	if err != nil {
-		return nil, err
-	}
-
-	return &planet, nil
+	return nil
 }
