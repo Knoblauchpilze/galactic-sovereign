@@ -132,7 +132,11 @@ func (f *Fleet) ApplyReturn(target *Planet) error {
 	f.depositResources(target)
 	target.AddShips(f.Ships)
 
-	// TODO: Increase version?
+	// Technically not necessary because the fleet is deleted after
+	// it returns but this keeps the domain model clean: there is a
+	// transition when the fleet returns and the version should be
+	// incremented.
+	f.Version++
 
 	return nil
 }

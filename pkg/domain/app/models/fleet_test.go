@@ -635,6 +635,8 @@ func TestUnit_Fleet_ApplyArrival(t *testing.T) {
 
 		assert.Equal(t, t2, f.UpdatedAt)
 		assert.Equal(t, 2, f.Version)
+		// One version bump due to resources transfers
+		assert.Equal(t, 2, p.Version)
 	})
 }
 
@@ -910,7 +912,7 @@ func TestUnit_Fleet_ApplyReturn(t *testing.T) {
 		assert.Equal(t, []FleetResource{}, f.Resources)
 	})
 
-	t.Run("bumps target updated at field", func(t *testing.T) {
+	t.Run("bumps version and updated at field", func(t *testing.T) {
 		f := Fleet{
 			Id: uuid.New(),
 			Destination: FleetDestination{
@@ -938,6 +940,7 @@ func TestUnit_Fleet_ApplyReturn(t *testing.T) {
 		require.NoError(t, err, "Actual err: %v", err)
 
 		assert.Equal(t, t3, f.UpdatedAt)
+		assert.Equal(t, 2, f.Version)
 		// Two version bumps due to ships and resources transfers
 		assert.Equal(t, 3, p.Version)
 	})
