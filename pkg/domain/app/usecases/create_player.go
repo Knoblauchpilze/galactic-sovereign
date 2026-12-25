@@ -54,9 +54,10 @@ func (u *CreatePlayerUseCase) Create(
 
 	homeworld := player.CreateHomeworld(universe, moment)
 
-	// TODO: Could be that the planet was used, in which case an optimistic lock error will be returned
-	// The actual error will be ErrCoordinateAlreadyUsed. Probably it would make sense to retry. It is
-	// needed to reload the universe in this case to get an up-to-date occupancy map.
+	// Inc ase the picked position was used, ErrCoordinateAlreadyUsed will be returned.
+	// It would make sense to retry. It is needed to reload the universe in this case
+	// to get an up-to-date occupancy map. This can be done if needed but at the moment
+	// it's not frequent enough that it's worth handling it.
 	err = u.playerRepo.Create(ctx, player, homeworld)
 	if err != nil {
 		return models.Player{}, err
