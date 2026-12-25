@@ -12,15 +12,6 @@ import (
 )
 
 const (
-	lockPlayerForUpdateQuery = `
-SELECT
-	id
-FROM
-	player
-WHERE
-	id = $1
-FOR UPDATE`
-
 	lockPlayerUniverseForUpdateQuery = `
 SELECT
 	p.id
@@ -70,14 +61,6 @@ func (m *PlayerDeleter) Delete(
 	err = lockPlayerUniverseForUpdate(ctx, tx, id)
 	if err != nil {
 		return err
-	}
-
-	actual, err := db.QueryOneTx[uuid.UUID](ctx, tx, lockPlayerForUpdateQuery, id)
-	if err != nil {
-		return parseDbError(err)
-	}
-	if actual != id {
-		return domainerrors.ErrNotFound
 	}
 
 	player, err := loadPlayerAndDetails(ctx, tx, id)
