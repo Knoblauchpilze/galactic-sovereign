@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Knoblauchpilze/backend-toolkit/pkg/db"
+	"github.com/Knoblauchpilze/backend-toolkit/pkg/errors"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/database"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/adapters/driven/mappers"
 	"github.com/Knoblauchpilze/galactic-sovereign/pkg/domain/app/models"
@@ -251,6 +252,16 @@ func (s *SimulationStepExecutor) ExecuteForDelete(
 	}
 
 	return result, nil
+}
+
+func (s *SimulationStepExecutor) ExecuteForRecall(
+	ctx context.Context,
+	fleetId uuid.UUID,
+	timestamp time.Time,
+	simulate models.SimulationStepResolver,
+) (models.SimulationStepResult, error) {
+	// TODO: Implement this
+	return models.SimulationStepResult{}, errors.ErrNotImplemented
 }
 
 func resolveNextFleetEvent(

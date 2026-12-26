@@ -29,7 +29,7 @@ func TestUnit_DeleteFleet_Delete(t *testing.T) {
 			Resolution: models.FleetCancelled,
 		}
 		suite.mockExecutor.EXPECT().
-			ExecuteForDelete(gomock.Any(), id, t2, gomock.Any()).
+			ExecuteForRecall(gomock.Any(), id, t2, gomock.Any()).
 			Times(1).
 			Return(result, nil)
 
@@ -49,14 +49,14 @@ func TestUnit_DeleteFleet_Delete(t *testing.T) {
 			},
 		}
 		suite.mockExecutor.EXPECT().
-			ExecuteForDelete(gomock.Any(), id, t2, gomock.Any()).
+			ExecuteForRecall(gomock.Any(), id, t2, gomock.Any()).
 			Times(1).
 			Return(fleetResult, nil)
 		result := models.SimulationStepResult{
 			Resolution: models.FleetCancelled,
 		}
 		suite.mockExecutor.EXPECT().
-			ExecuteForDelete(gomock.Any(), id, t2, gomock.Any()).
+			ExecuteForRecall(gomock.Any(), id, t2, gomock.Any()).
 			Times(1).
 			Return(result, nil)
 
@@ -73,7 +73,7 @@ func TestUnit_DeleteFleet_Delete(t *testing.T) {
 		suite.mockClock.EXPECT().Now(gomock.Any()).Times(1).Return(t2)
 		expected := errors.New("stubbed error")
 		suite.mockExecutor.EXPECT().
-			ExecuteForDelete(gomock.Any(), id, t2, gomock.Any()).
+			ExecuteForRecall(gomock.Any(), id, t2, gomock.Any()).
 			Times(1).
 			Return(models.SimulationStepResult{}, expected)
 

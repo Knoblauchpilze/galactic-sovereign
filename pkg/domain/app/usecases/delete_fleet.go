@@ -29,7 +29,7 @@ func (u *DeleteFleetUseCase) Delete(ctx context.Context, id uuid.UUID) error {
 	moment := u.clock.Now(ctx)
 
 	// TODO: Should probably be a new domain service and another deletion guard
-	result, err := domainservices.AdvanceSimulationForDeleteUntil(ctx, u.simulator, id, moment, planetDeletionGuard)
+	result, err := domainservices.AdvanceSimulationForRecallUntil(ctx, u.simulator, id, moment, planetDeletionGuard)
 	if err != nil {
 		return err
 	}

@@ -87,3 +87,18 @@ func (mr *MockForExecutingSimulationStepMockRecorder) ExecuteForDelete(ctx, plan
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecuteForDelete", reflect.TypeOf((*MockForExecutingSimulationStep)(nil).ExecuteForDelete), ctx, planetId, timestamp, simulate)
 }
+
+// ExecuteForRecall mocks base method.
+func (m *MockForExecutingSimulationStep) ExecuteForRecall(ctx context.Context, fleetId uuid.UUID, timestamp time.Time, simulate models.SimulationStepResolver) (models.SimulationStepResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExecuteForRecall", ctx, fleetId, timestamp, simulate)
+	ret0, _ := ret[0].(models.SimulationStepResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExecuteForRecall indicates an expected call of ExecuteForRecall.
+func (mr *MockForExecutingSimulationStepMockRecorder) ExecuteForRecall(ctx, fleetId, timestamp, simulate any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExecuteForRecall", reflect.TypeOf((*MockForExecutingSimulationStep)(nil).ExecuteForRecall), ctx, fleetId, timestamp, simulate)
+}
